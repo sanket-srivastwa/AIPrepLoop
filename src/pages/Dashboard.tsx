@@ -88,7 +88,7 @@ function Dashboard() {
     const next = [...interviews, newIv];
     const { error } = await supabase
       .from("profiles")
-      .update({ interviews: next })
+      .update({ interviews: next as unknown as never })
       .eq("user_id", user.id);
     if (error) throw error;
     setInterviews(next);
