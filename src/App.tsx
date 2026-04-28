@@ -11,8 +11,6 @@ import Dashboard from "./pages/Dashboard.tsx";
 import Practice from "./pages/Practice.tsx";
 import Feedback from "./pages/Feedback.tsx";
 import History from "./pages/History.tsx";
-import { AuthProvider } from "./hooks/use-auth";
-
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -21,8 +19,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider>
-          <Routes>
+        <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/onboarding" element={<Onboarding />} />
@@ -31,8 +28,7 @@ const App = () => (
             <Route path="/feedback" element={<Feedback />} />
             <Route path="/history" element={<History />} />
             <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
+        </Routes>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
