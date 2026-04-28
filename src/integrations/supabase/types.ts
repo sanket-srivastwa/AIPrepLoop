@@ -14,7 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          interview_date: string | null
+          interviews: Json
+          target_company: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          interview_date?: string | null
+          interviews?: Json
+          target_company?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          interview_date?: string | null
+          interviews?: Json
+          target_company?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sessions: {
+        Row: {
+          company: string | null
+          created_at: string
+          full_feedback_json: Json
+          id: string
+          overall_score: number
+          question_text: string
+          question_type: string
+          user_answer: string
+          user_id: string
+        }
+        Insert: {
+          company?: string | null
+          created_at?: string
+          full_feedback_json: Json
+          id?: string
+          overall_score: number
+          question_text: string
+          question_type: string
+          user_answer: string
+          user_id: string
+        }
+        Update: {
+          company?: string | null
+          created_at?: string
+          full_feedback_json?: Json
+          id?: string
+          overall_score?: number
+          question_text?: string
+          question_type?: string
+          user_answer?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
