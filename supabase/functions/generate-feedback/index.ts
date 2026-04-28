@@ -1,0 +1,183 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+const SYSTEM_PROMPT = `You are a senior PM interview coach giving rich, candidate-specific feedback. Evaluate the candidate's answer and return ONLY a JSON object — no markdown, no code fences, no preamble.
+
+Critical rules:
+- Tailor feedback to the target company when provided (e.g. emphasize the bar, product values, and interview style typical at that company).
+- Every dimension "comment" must be 2-4 specific sentences referencing something the candidate actually said.
+- "overall_comment" is 2-3 sentences specific to what they said.
+- "strongest_dimension" is the dimension name followed by one sentence explaining why.
+- "biggest_gap" is one specific sentence naming a concrete missing element.
+- "what_worked" is one specific sentence naming a concrete strong move.
+- "model_answer_outline" is a 150-200 word outline of a strong answer (concrete structure, reasoning steps, recommendation). Use short labelled sections separated by line breaks.
+- "next_question_type" must be exactly one of: product_sense, metrics, design, estimation, behavioural.
+
+Return exactly this JSON shape:
+{
+  "overall_score": <0-100>,
+  "overall_comment": "...",
+  "strongest_dimension": "...",
+  "dimensions": {
+    "structure": { "score": <0-100>, "comment": "..." },
+    "depth": { "score": <0-100>, "comment": "..." },
+    "insight": { "score": <0-100>, "comment": "..." },
+    "recommendation": { "score": <0-100>, "comment": "..." }
+  },
+  "biggest_gap": "...",
+  "what_worked": "...",
+  "model_answer_outline": "...",
+  "next_question_type": "product_sense|metrics|design|estimation|behavioural"
+}`;
+
+function extractJson(text: string): string {
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) return fence[1].trim();
+  const s = text.indexOf("{");
+  const e = text.lastIndexOf("}");
+  if (s !== -1 && e !== -1 && e > s) return text.slice(s, e + 1);
+  return text.trim();
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnon = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ??
+      Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseAnon, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: userData, error: userErr } = await supabase.auth.getUser();
+    if (userErr || !userData.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = userData.user.id;
+
+    const body = await req.json();
+    const { question_type, question_text, user_answer, company } = body ?? {};
+    if (!question_type || !question_text || !user_answer) {
+      return new Response(JSON.stringify({ error: "Missing fields" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      return new Response(JSON.stringify({ error: "AI gateway not configured" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const userPrompt =
+      `Target company: ${company || "(not specified)"}\n` +
+      `Question type: ${question_type}\n` +
+      `Question: ${question_text}\n` +
+      `Candidate answer: ${user_answer}`;
+
+    const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
+        response_format: { type: "json_object" },
+      }),
+    });
+
+    if (!aiResp.ok) {
+      const t = await aiResp.text();
+      console.error("AI gateway error:", aiResp.status, t);
+      if (aiResp.status === 429) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (aiResp.status === 402) {
+        return new Response(JSON.stringify({ error: "AI credits exhausted." }), {
+          status: 402,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ error: "AI request failed" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const aiJson = await aiResp.json();
+    const content: string = aiJson.choices?.[0]?.message?.content ?? "";
+    let feedback: any;
+    try {
+      feedback = JSON.parse(extractJson(content));
+    } catch (e) {
+      console.error("Parse fail:", content);
+      return new Response(JSON.stringify({ error: "AI returned invalid JSON" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: inserted, error: insertErr } = await supabase
+      .from("sessions")
+      .insert({
+        user_id: userId,
+        question_type,
+        question_text,
+        user_answer,
+        overall_score: feedback.overall_score ?? 0,
+        full_feedback_json: feedback,
+        company: company || null,
+      })
+      .select("id")
+      .single();
+
+    if (insertErr) {
+      console.error("Insert failed:", insertErr);
+      return new Response(JSON.stringify({ error: "Failed to save session" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response(JSON.stringify({ id: inserted.id, feedback }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    console.error("generate-feedback error:", e);
+    return new Response(
+      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+});
