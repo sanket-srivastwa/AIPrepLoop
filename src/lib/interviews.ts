@@ -38,7 +38,7 @@ export function parseInterviews(raw: unknown): Interview[] {
       id: typeof i.id === "string" ? i.id : `iv_${idx}`,
       company: String(i.company ?? ""),
       interview_date: String(i.interview_date ?? ""),
-      status: i.status === "done" ? "done" : "active",
+      status: (i.status === "done" ? "done" : "active") as InterviewStatus,
     }))
     .filter((i) => i.company && i.interview_date);
 }
