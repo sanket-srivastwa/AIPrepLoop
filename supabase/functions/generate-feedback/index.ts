@@ -17,6 +17,7 @@ Critical rules:
 - "what_worked" is one specific sentence naming a concrete strong move.
 - "model_answer_outline" is a 150-200 word outline of a strong answer (concrete structure, reasoning steps, recommendation). Use short labelled sections separated by line breaks.
 - "next_question_type" must be exactly one of: product_sense, metrics, design, estimation, behavioural.
+- "clarification_quality" evaluates the clarifying questions the candidate asked BEFORE answering. Score 0-100 and write one specific sentence. If no clarifying questions were asked, score it low (20-40) and note that scoping was skipped.
 
 Return exactly this JSON shape:
 {
@@ -32,8 +33,17 @@ Return exactly this JSON shape:
   "biggest_gap": "...",
   "what_worked": "...",
   "model_answer_outline": "...",
+  "clarification_quality": { "score": <0-100>, "comment": "..." },
   "next_question_type": "product_sense|metrics|design|estimation|behavioural"
 }`;
+
+const CLARIFY_SYSTEM_PROMPT = `You are a PM interviewer at the target company conducting a real interview.
+The candidate is asking clarifying questions before answering.
+Respond exactly as a real interviewer would — short, direct, realistic.
+Sometimes push back ("Why that segment?"), sometimes affirm ("Yes, go ahead"), sometimes redirect ("Let's keep scope global").
+Never give away the answer. Never be overly helpful. Keep responses under 20 words.
+After 3-4 exchanges, naturally signal readiness: "Sounds good. What's your approach?"
+Return ONLY the interviewer's spoken reply as plain text — no JSON, no quotes, no preamble.`;
 
 function extractJson(text: string): string {
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -75,8 +85,17 @@ Deno.serve(async (req) => {
     const userId = userData.user.id;
 
     const body = await req.json();
-    const { question_type, question_text, user_answer, company } = body ?? {};
-    if (!question_type || !question_text || !user_answer) {
+    const { mode, question_type, question_text, user_answer, company, clarification_history } = body ?? {};
+    const isClarify = mode === "clarify";
+
+    if (isClarify) {
+      if (!question_text || !Array.isArray(clarification_history) || clarification_history.length === 0) {
+        return new Response(JSON.stringify({ error: "Missing fields" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    } else if (!question_type || !question_text || !user_answer) {
       return new Response(JSON.stringify({ error: "Missing fields" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -91,11 +110,26 @@ Deno.serve(async (req) => {
       });
     }
 
-    const userPrompt =
-      `Target company: ${company || "(not specified)"}\n` +
-      `Question type: ${question_type}\n` +
-      `Question: ${question_text}\n` +
-      `Candidate answer: ${user_answer}`;
+    const historyText = Array.isArray(clarification_history) && clarification_history.length > 0
+      ? clarification_history
+          .map((m: { role: string; text: string }) =>
+            `${m.role === "interviewer" ? "Interviewer" : "Candidate"}: ${m.text}`
+          )
+          .join("\n")
+      : "(none)";
+
+    const systemPrompt = isClarify ? CLARIFY_SYSTEM_PROMPT : SYSTEM_PROMPT;
+
+    const userPrompt = isClarify
+      ? `Target company: ${company || "(not specified)"}\n` +
+        `Interview question: ${question_text}\n\n` +
+        `Conversation so far:\n${historyText}\n\n` +
+        `Reply as the interviewer to the candidate's latest message.`
+      : `Target company: ${company || "(not specified)"}\n` +
+        `Question type: ${question_type}\n` +
+        `Question: ${question_text}\n` +
+        `Clarifying exchange before the answer:\n${historyText}\n` +
+        `Candidate answer: ${user_answer}`;
 
     const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -106,10 +140,10 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        response_format: { type: "json_object" },
+        ...(isClarify ? {} : { response_format: { type: "json_object" } }),
       }),
     });
 
@@ -136,6 +170,15 @@ Deno.serve(async (req) => {
 
     const aiJson = await aiResp.json();
     const content: string = aiJson.choices?.[0]?.message?.content ?? "";
+
+    if (isClarify) {
+      const reply = content.trim().replace(/^["']|["']$/g, "");
+      return new Response(JSON.stringify({ reply }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     let feedback: any;
     try {
       feedback = JSON.parse(extractJson(content));
