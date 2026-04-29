@@ -303,16 +303,28 @@ function History() {
             {/* Section 4 — Focus areas */}
             {focusAreas.length > 0 && (
               <div style={cardStyle}>
-                <div style={{ fontSize: "14px", fontWeight: 500, color: "#1a1a1a", marginBottom: "10px" }}>
+                <div style={{ fontSize: "15px", fontWeight: 600, color: "#1a1a1a", marginBottom: "16px" }}>
                   {scopeLabel ? `Focus areas for ${scopeLabel}` : "Focus areas"}
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {focusAreas.map((f) => (
-                    <div key={f.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <span style={{ fontSize: "13px", color: "#1a1a1a" }}>{f.label}</span>
-                      <span style={{ fontSize: "13px", fontWeight: 500, color: f.avg >= 65 ? "#0F6E56" : "#EF9F27" }}>
-                        {f.avg}/100
-                      </span>
+                    <div key={f.key} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <span style={{ fontSize: "14px", color: "#1a1a1a" }}>{f.label}</span>
+                        <span style={{ fontSize: "14px", fontWeight: 500, color: "#EF9F27" }}>
+                          Avg: {f.avg} / 100
+                        </span>
+                      </div>
+                      <div style={{ width: "100%", height: "6px", backgroundColor: "#ececec", borderRadius: "999px", overflow: "hidden" }}>
+                        <div
+                          style={{
+                            width: `${Math.max(0, Math.min(100, f.avg))}%`,
+                            height: "100%",
+                            backgroundColor: "#EF9F27",
+                            borderRadius: "999px",
+                          }}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
