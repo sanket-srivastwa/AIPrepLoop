@@ -1,10 +1,20 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LogOut, Plus } from "lucide-react";
+import { LogOut, Plus, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { AddInterviewModal } from "@/components/AddInterviewModal";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   parseInterviews,
   daysUntil,
@@ -29,6 +39,10 @@ function Dashboard() {
   const [overallScore, setOverallScore] = useState(0);
   const [sessionsThisWeek, setSessionsThisWeek] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCompany, setEditCompany] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -94,6 +108,44 @@ function Dashboard() {
     setInterviews(next);
   };
 
+  const persistInterviews = async (next: Interview[]) => {
+    if (!user) return;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ interviews: next as unknown as never })
+      .eq("user_id", user.id);
+    if (error) throw error;
+    setInterviews(next);
+  };
+
+  const startEdit = (iv: Interview) => {
+    setEditingId(iv.id);
+    setEditCompany(iv.company);
+    setEditDate(iv.interview_date);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditCompany("");
+    setEditDate("");
+  };
+
+  const saveEdit = async (id: string) => {
+    if (!editCompany.trim() || !editDate) return;
+    const next = interviews.map((iv) =>
+      iv.id === id ? { ...iv, company: editCompany.trim(), interview_date: editDate } : iv,
+    );
+    await persistInterviews(next);
+    cancelEdit();
+  };
+
+  const removeInterview = async (id: string) => {
+    const next = interviews.filter((iv) => iv.id !== id);
+    await persistInterviews(next);
+    setConfirmRemoveId(null);
+    if (editingId === id) cancelEdit();
+  };
+
   return (
     <div
       style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }}
@@ -128,11 +180,16 @@ function Dashboard() {
           {activeInterviews.length === 0 ? (
             <div
               style={{
-                border: "1px dashed #e5e5e5", borderRadius: "12px", padding: "24px",
-                textAlign: "center", color: "#666", fontSize: "14px",
+                backgroundColor: "#EEEDFE", borderRadius: "12px", padding: "24px",
+                textAlign: "center", color: "#1a1a1a", fontSize: "14px",
               }}
             >
-              <div style={{ marginBottom: "12px" }}>No active interviews yet.</div>
+              <div style={{ marginBottom: "12px", fontWeight: 500 }}>
+                When is your next interview?
+              </div>
+              <div style={{ marginBottom: "16px", color: "#534AB7", fontSize: "13px" }}>
+                Set your interview date to track your readiness →
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
@@ -142,7 +199,7 @@ function Dashboard() {
                   cursor: "pointer", fontFamily: "inherit",
                 }}
               >
-                + Add interview
+                Set date →
               </button>
             </div>
           ) : (
@@ -155,30 +212,122 @@ function Dashboard() {
               {activeInterviews.map((iv) => {
                 const days = daysUntil(iv.interview_date);
                 const readiness = scoresByCompany[iv.company.toLowerCase()] ?? 0;
+                const isEditing = editingId === iv.id;
                 return (
                   <div
                     key={iv.id}
                     style={{
-                      flex: "0 0 220px", scrollSnapAlign: "start",
-                      backgroundColor: "#534AB7", color: "#ffffff",
-                      borderRadius: "12px", padding: "16px",
+                      flex: "0 0 240px", scrollSnapAlign: "start",
+                      display: "flex", flexDirection: "column", gap: "6px",
                     }}
                   >
-                    <div style={{ fontSize: "14px", opacity: 0.85, marginBottom: "4px" }}>
-                      {iv.company}
+                    <div
+                      style={{
+                        position: "relative",
+                        backgroundColor: "#534AB7", color: "#ffffff",
+                        borderRadius: "12px", padding: "16px",
+                      }}
+                    >
+                      {!isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(iv)}
+                          aria-label="Edit interview"
+                          style={{
+                            position: "absolute", top: "10px", right: "10px",
+                            width: "28px", height: "28px", borderRadius: "6px",
+                            backgroundColor: "rgba(255,255,255,0.15)", border: "none",
+                            color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
+
+                      {isEditing ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                          <label style={{ fontSize: "11px", opacity: 0.85 }}>Company</label>
+                          <input
+                            type="text"
+                            value={editCompany}
+                            onChange={(e) => setEditCompany(e.target.value)}
+                            style={{
+                              height: "34px", padding: "0 10px", borderRadius: "6px",
+                              border: "none", fontSize: "13px", outline: "none",
+                              fontFamily: "inherit", color: "#1a1a1a",
+                            }}
+                          />
+                          <label style={{ fontSize: "11px", opacity: 0.85 }}>Interview date</label>
+                          <input
+                            type="date"
+                            value={editDate}
+                            onChange={(e) => setEditDate(e.target.value)}
+                            style={{
+                              height: "34px", padding: "0 10px", borderRadius: "6px",
+                              border: "none", fontSize: "13px", outline: "none",
+                              fontFamily: "inherit", color: "#1a1a1a",
+                            }}
+                          />
+                          <div style={{ display: "flex", gap: "8px", marginTop: "4px", alignItems: "center" }}>
+                            <button
+                              type="button"
+                              onClick={() => saveEdit(iv.id)}
+                              style={{
+                                flex: 1, height: "34px", backgroundColor: "#ffffff",
+                                color: "#534AB7", border: "none", borderRadius: "6px",
+                                fontSize: "13px", fontWeight: 500, cursor: "pointer",
+                                fontFamily: "inherit",
+                              }}
+                            >
+                              Save changes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEdit}
+                              style={{
+                                background: "none", border: "none", color: "#ffffff",
+                                fontSize: "13px", cursor: "pointer", fontFamily: "inherit",
+                                textDecoration: "underline", padding: "0 6px",
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div style={{ fontSize: "14px", opacity: 0.85, marginBottom: "4px", paddingRight: "32px" }}>
+                            {iv.company}
+                          </div>
+                          <div style={{ fontSize: "36px", fontWeight: 500, lineHeight: 1.1 }}>
+                            {days < 0 ? 0 : days}
+                          </div>
+                          <div style={{ fontSize: "12px", opacity: 0.75, marginBottom: "12px" }}>
+                            days · {formatInterviewDate(iv.interview_date)}
+                          </div>
+                          <div style={{ fontSize: "11px", opacity: 0.85, marginBottom: "4px" }}>
+                            Readiness · {readiness}/100
+                          </div>
+                          <div style={{ width: "100%", height: "5px", backgroundColor: "rgba(255,255,255,0.25)", borderRadius: "3px", overflow: "hidden" }}>
+                            <div style={{ width: `${readiness}%`, height: "100%", backgroundColor: "#ffffff" }} />
+                          </div>
+                        </>
+                      )}
                     </div>
-                    <div style={{ fontSize: "36px", fontWeight: 500, lineHeight: 1.1 }}>
-                      {days < 0 ? 0 : days}
-                    </div>
-                    <div style={{ fontSize: "12px", opacity: 0.75, marginBottom: "12px" }}>
-                      days · {formatInterviewDate(iv.interview_date)}
-                    </div>
-                    <div style={{ fontSize: "11px", opacity: 0.85, marginBottom: "4px" }}>
-                      Readiness · {readiness}/100
-                    </div>
-                    <div style={{ width: "100%", height: "5px", backgroundColor: "rgba(255,255,255,0.25)", borderRadius: "3px", overflow: "hidden" }}>
-                      <div style={{ width: `${readiness}%`, height: "100%", backgroundColor: "#ffffff" }} />
-                    </div>
+                    {!isEditing && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveId(iv.id)}
+                        style={{
+                          background: "none", border: "none", color: "#dc2626",
+                          fontSize: "12px", cursor: "pointer", fontFamily: "inherit",
+                          padding: "2px 4px", textAlign: "left", alignSelf: "flex-start",
+                        }}
+                      >
+                        Remove interview date
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -223,6 +372,28 @@ function Dashboard() {
       </div>
 
       <AddInterviewModal open={modalOpen} onClose={() => setModalOpen(false)} onAdd={handleAdd} />
+
+      <AlertDialog
+        open={confirmRemoveId !== null}
+        onOpenChange={(open) => !open && setConfirmRemoveId(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will remove your interview countdown.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => confirmRemoveId && removeInterview(confirmRemoveId)}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
