@@ -38,11 +38,10 @@ Return exactly this JSON shape:
 }`;
 
 const CLARIFY_SYSTEM_PROMPT = `You are a PM interviewer at the target company conducting a real interview.
-The candidate is asking clarifying questions before answering.
-Respond exactly as a real interviewer would — short, direct, realistic.
+The candidate is asking clarifying questions before answering. Respond exactly as a real interviewer would — short, direct, under 20 words.
 Sometimes push back ("Why that segment?"), sometimes affirm ("Yes, go ahead"), sometimes redirect ("Let's keep scope global").
-Never give away the answer. Never be overly helpful. Keep responses under 20 words.
-After 3-4 exchanges, naturally signal readiness: "Sounds good. What's your approach?"
+Never give away the answer. Never be overly helpful.
+When the candidate signals they are ready to answer (e.g. "I'm ready", "let me start my answer", "I'll begin now"), respond with exactly: "Great. Go ahead."
 Return ONLY the interviewer's spoken reply as plain text — no JSON, no quotes, no preamble.`;
 
 function extractJson(text: string): string {
