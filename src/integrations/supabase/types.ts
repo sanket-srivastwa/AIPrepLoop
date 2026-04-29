@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      custom_questions: {
+        Row: {
+          company: string | null
+          created_at: string
+          id: string
+          is_public: boolean
+          question_text: string
+          question_type: string
+          user_id: string
+        }
+        Insert: {
+          company?: string | null
+          created_at?: string
+          id?: string
+          is_public?: boolean
+          question_text: string
+          question_type?: string
+          user_id: string
+        }
+        Update: {
+          company?: string | null
+          created_at?: string
+          id?: string
+          is_public?: boolean
+          question_text?: string
+          question_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
