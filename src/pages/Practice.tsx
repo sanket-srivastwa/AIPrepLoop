@@ -257,7 +257,7 @@ function Practice() {
           question_text: question.text,
           user_answer: answer,
           company: company || question.company || null,
-          clarification_history: clarifyHistory,
+          clarification_history: chat.filter((m) => m.phase === "clarification").map(({ role, text }) => ({ role, text })),
         },
       });
       if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
@@ -269,48 +269,116 @@ function Practice() {
     }
   };
 
-  const userExchangeCount = clarifyHistory.filter((m) => m.role === "user").length;
-  const clarifyLimitReached = userExchangeCount >= MAX_CLARIFY_EXCHANGES;
+  const userClarifyCount = chat.filter((m) => m.role === "user" && m.phase === "clarification").length;
 
-  const handleSendClarify = async () => {
-    const text = clarifyInput.trim();
-    if (!text || clarifyLoading || clarifyLimitReached) return;
-    setClarifyError(null);
-    const nextHistory: ClarifyMsg[] = [...clarifyHistory, { role: "user", text }];
-    setClarifyHistory(nextHistory);
-    setClarifyInput("");
-    setClarifyLoading(true);
+  // Initial interviewer greeting when a question loads
+  useEffect(() => {
+    if (chat.length === 0 && phase === "clarification") {
+      setChat([{
+        role: "interviewer",
+        phase: "clarification",
+        text: "Take your time to ask me any clarifying questions before you begin. I'll respond just like a real interviewer would.",
+      }]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question.id, phase]);
+
+  const sendClarifyTurn = async (userText: string) => {
+    const userMsg: ChatMsg = { role: "user", text: userText, phase: "clarification" };
+    const nextChat = [...chat, userMsg];
+    setChat(nextChat);
+    setChatInput("");
+    setChatError(null);
+    setChatLoading(true);
     try {
+      const history = nextChat
+        .filter((m) => m.phase === "clarification")
+        .map(({ role, text }) => ({ role, text }));
       const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
         body: {
           mode: "clarify",
           question_text: question.text,
           company: company || question.company || null,
-          clarification_history: nextHistory,
+          clarification_history: history,
         },
       });
       if (fnErr) throw new Error(fnErr.message || "Failed");
       const reply = (data?.reply as string | undefined)?.trim();
       if (!reply) throw new Error(data?.error || "No reply");
-      setClarifyHistory([...nextHistory, { role: "interviewer", text: reply }]);
+      const replyMsg: ChatMsg = { role: "interviewer", text: reply, phase: "clarification" };
+      setChat([...nextChat, replyMsg]);
+      // Detect transition to answering
+      if (/^great\.?\s*go ahead\.?$/i.test(reply.trim())) {
+        setPhase("answering");
+      }
     } catch (err) {
-      setClarifyError(err instanceof Error ? err.message : "Something went wrong");
-      // Roll back the user message so they can retry
-      setClarifyHistory(clarifyHistory);
-      setClarifyInput(text);
+      setChatError(err instanceof Error ? err.message : "Something went wrong");
+      setChat(chat);
+      setChatInput(userText);
     } finally {
-      setClarifyLoading(false);
+      setChatLoading(false);
     }
   };
 
-  const handleReadyToAnswer = () => {
-    if (clarifyHistory.length > 0) {
-      setClarifyHistory((h) => [...h, { role: "interviewer", text: "Great. Go ahead." }]);
+  const handleSendChat = async () => {
+    const text = chatInput.trim();
+    if (!text || chatLoading) return;
+
+    if (phase === "clarification") {
+      // Detect natural-language readiness signal
+      if (READY_REGEX.test(text)) {
+        setChat((c) => [
+          ...c,
+          { role: "user", text, phase: "clarification" },
+          { role: "interviewer", text: "Great. Go ahead.", phase: "clarification" },
+        ]);
+        setChatInput("");
+        setPhase("answering");
+        return;
+      }
+      await sendClarifyTurn(text);
+    } else if (phase === "answering") {
+      // Append the user's answer to chat as well, then submit
+      setChat((c) => [...c, { role: "user", text, phase: "answer" }]);
+      setAnswer(text);
+      setChatInput("");
+      // Submit using the captured text directly (avoid waiting for state)
+      await submitAnswer(text);
     }
-    setPhase("answering");
   };
 
-  const handleSkipClarification = () => {
+  const submitAnswer = async (answerText: string) => {
+    if (!answerText.trim() || loading) return;
+    if (speech.listening) speech.stop();
+    setError(null);
+    setLoading(true);
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
+        body: {
+          mode: "feedback",
+          question_type: question.category,
+          question_text: question.text,
+          user_answer: answerText,
+          company: company || question.company || null,
+          clarification_history: chat
+            .filter((m) => m.phase === "clarification")
+            .map(({ role, text }) => ({ role, text })),
+        },
+      });
+      if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
+      if (!data?.id) throw new Error(data?.error || "Failed to get feedback");
+      navigate(`/feedback?id=${data.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setLoading(false);
+    }
+  };
+
+  const handleStartAnswer = () => {
+    setChat((c) => [
+      ...c,
+      { role: "interviewer", text: "Great. Go ahead.", phase: "clarification" },
+    ]);
     setPhase("answering");
   };
 
