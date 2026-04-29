@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Mic, Square, Plus } from "lucide-react";
+import { ArrowLeft, Mic, Square, Plus, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,6 +11,10 @@ import { AddCustomQuestionModal } from "@/components/AddCustomQuestionModal";
 
 type AnswerMode = "type" | "speak";
 const ANSWER_MODE_KEY = "pmcoach.answerMode";
+
+type InterviewPhase = "clarification" | "answering" | "feedback";
+type ClarifyMsg = { role: "user" | "interviewer"; text: string };
+const MAX_CLARIFY_EXCHANGES = 4;
 
 function isChromeOrEdge(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -95,6 +99,20 @@ function Practice() {
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [addModalOpen, setAddModalOpen] = useState(false);
 
+  // Clarification phase state
+  const [phase, setPhase] = useState<InterviewPhase>("clarification");
+  const [clarifyHistory, setClarifyHistory] = useState<ClarifyMsg[]>([]);
+  const [clarifyInput, setClarifyInput] = useState("");
+  const [clarifyLoading, setClarifyLoading] = useState(false);
+  const [clarifyError, setClarifyError] = useState<string | null>(null);
+
+  const resetClarification = useCallback(() => {
+    setPhase("clarification");
+    setClarifyHistory([]);
+    setClarifyInput("");
+    setClarifyError(null);
+  }, []);
+
   const speech = useSpeechRecognition({
     onTranscript: (text) => setAnswer(text),
   });
@@ -146,6 +164,7 @@ function Practice() {
       setAnswer("");
       setError(null);
       setTab("bank");
+      resetClarification();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qid]);
@@ -179,9 +198,10 @@ function Practice() {
         setAnswer("");
         setError(null);
         setTab("mine");
+        resetClarification();
       }
     })();
-  }, [cqid, user]);
+  }, [cqid, user, resetClarification]);
 
   const filteredQuestions = useMemo(
     () => (filter === "All" ? questions : questions.filter((q) => q.category === filter)),
@@ -195,6 +215,7 @@ function Practice() {
     setQuestion(bankToActive(pickRandom(filteredQuestions, cur)));
     setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
+    resetClarification();
   };
   const handleShuffle = () => {
     const cur = question.source === "bank"
@@ -203,6 +224,7 @@ function Practice() {
     setQuestion(bankToActive(pickRandom(questions, cur)));
     setFilter("All"); setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
+    resetClarification();
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
@@ -210,6 +232,7 @@ function Practice() {
     if (question.source !== "bank" || !pool.find((q) => String(q.id) === question.id)) {
       setQuestion(bankToActive(pickRandom(pool)));
       setAnswer(""); setError(null);
+      resetClarification();
     }
   };
 
@@ -226,10 +249,12 @@ function Practice() {
     try {
       const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
         body: {
+          mode: "feedback",
           question_type: question.category,
           question_text: question.text,
           user_answer: answer,
           company: company || question.company || null,
+          clarification_history: clarifyHistory,
         },
       });
       if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
@@ -239,6 +264,51 @@ function Practice() {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);
     }
+  };
+
+  const userExchangeCount = clarifyHistory.filter((m) => m.role === "user").length;
+  const clarifyLimitReached = userExchangeCount >= MAX_CLARIFY_EXCHANGES;
+
+  const handleSendClarify = async () => {
+    const text = clarifyInput.trim();
+    if (!text || clarifyLoading || clarifyLimitReached) return;
+    setClarifyError(null);
+    const nextHistory: ClarifyMsg[] = [...clarifyHistory, { role: "user", text }];
+    setClarifyHistory(nextHistory);
+    setClarifyInput("");
+    setClarifyLoading(true);
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
+        body: {
+          mode: "clarify",
+          question_text: question.text,
+          company: company || question.company || null,
+          clarification_history: nextHistory,
+        },
+      });
+      if (fnErr) throw new Error(fnErr.message || "Failed");
+      const reply = (data?.reply as string | undefined)?.trim();
+      if (!reply) throw new Error(data?.error || "No reply");
+      setClarifyHistory([...nextHistory, { role: "interviewer", text: reply }]);
+    } catch (err) {
+      setClarifyError(err instanceof Error ? err.message : "Something went wrong");
+      // Roll back the user message so they can retry
+      setClarifyHistory(clarifyHistory);
+      setClarifyInput(text);
+    } finally {
+      setClarifyLoading(false);
+    }
+  };
+
+  const handleReadyToAnswer = () => {
+    if (clarifyHistory.length > 0) {
+      setClarifyHistory((h) => [...h, { role: "interviewer", text: "Great. Go ahead." }]);
+    }
+    setPhase("answering");
+  };
+
+  const handleSkipClarification = () => {
+    setPhase("answering");
   };
 
   const handleAddCustom = async (input: {
@@ -264,6 +334,7 @@ function Practice() {
     setAnswer("");
     setError(null);
     setSearchParams({ cqid: q.id }, { replace: true });
+    resetClarification();
   };
 
   const filterButtons: Filter[] = ["All", ...categories];
@@ -500,7 +571,35 @@ function Practice() {
           </div>
         )}
 
-        <div>
+        {phase === "clarification" ? (
+          <ClarificationPanel
+            history={clarifyHistory}
+            input={clarifyInput}
+            onInputChange={setClarifyInput}
+            onSend={handleSendClarify}
+            onReady={handleReadyToAnswer}
+            onSkip={handleSkipClarification}
+            loading={clarifyLoading}
+            error={clarifyError}
+            limitReached={clarifyLimitReached}
+            userExchangeCount={userExchangeCount}
+          />
+        ) : (
+        <div style={{ animation: "fadeIn 0.3s ease" }}>
+          {clarifyHistory.length > 0 && (
+            <details style={{ marginBottom: "16px", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "12px 16px", background: "#fafafa" }}>
+              <summary style={{ cursor: "pointer", fontSize: "13px", color: "#534AB7", fontWeight: 500 }}>
+                Clarification recap ({clarifyHistory.filter((m) => m.role === "user").length} {clarifyHistory.filter((m) => m.role === "user").length === 1 ? "question" : "questions"})
+              </summary>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "10px" }}>
+                {clarifyHistory.map((m, i) => (
+                  <div key={i} style={{ fontSize: "12px", color: m.role === "interviewer" ? "#3a338f" : "#444" }}>
+                    <strong>{m.role === "interviewer" ? "Interviewer" : "You"}:</strong> {m.text}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
           <label htmlFor="answer" style={{ display: "block", fontSize: "13px", fontWeight: 500, color: "#1a1a1a", marginBottom: "8px" }}>
             Your answer
           </label>
@@ -564,12 +663,187 @@ function Practice() {
             {loading ? "Generating feedback…" : "Get feedback →"}
           </button>
         </div>
+        )}
       </div>
       <AddCustomQuestionModal
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
         onAdd={handleAddCustom}
       />
+    </div>
+  );
+}
+
+interface ClarificationPanelProps {
+  history: ClarifyMsg[];
+  input: string;
+  onInputChange: (v: string) => void;
+  onSend: () => void;
+  onReady: () => void;
+  onSkip: () => void;
+  loading: boolean;
+  error: string | null;
+  limitReached: boolean;
+  userExchangeCount: number;
+}
+
+function ClarificationPanel({
+  history, input, onInputChange, onSend, onReady, onSkip,
+  loading, error, limitReached, userExchangeCount,
+}: ClarificationPanelProps) {
+  const canReady = userExchangeCount >= 1 && !loading;
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+        <span style={{
+          backgroundColor: "#EEEDFE", color: "#534AB7", fontSize: "11px",
+          padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
+          textTransform: "uppercase", letterSpacing: "0.04em",
+        }}>
+          Clarification phase
+        </span>
+        <span style={{ fontSize: "12px", color: "#888" }}>
+          {userExchangeCount}/{MAX_CLARIFY_EXCHANGES} questions
+        </span>
+      </div>
+
+      {history.length === 0 && (
+        <div style={{
+          backgroundColor: "#EEEDFE", color: "#3a338f",
+          fontSize: "13px", padding: "12px 14px", borderRadius: "10px",
+          marginBottom: "12px", lineHeight: 1.5,
+        }}>
+          Before you answer, you can ask the interviewer any clarifying questions. Real interviewers expect this — it shows structured thinking.
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div style={{
+          backgroundColor: "#fafafa", border: "1px solid #e5e5e5",
+          borderRadius: "12px", padding: "14px",
+          display: "flex", flexDirection: "column", gap: "10px",
+          marginBottom: "12px", maxHeight: "320px", overflowY: "auto",
+        }}>
+          {history.map((m, i) => (
+            <div
+              key={i}
+              style={{
+                alignSelf: m.role === "user" ? "flex-end" : "flex-start",
+                maxWidth: "82%",
+                backgroundColor: m.role === "user" ? "#534AB7" : "#ffffff",
+                color: m.role === "user" ? "#ffffff" : "#1a1a1a",
+                border: m.role === "user" ? "none" : "1px solid #e5e5e5",
+                borderRadius: "14px",
+                padding: "8px 12px",
+                fontSize: "13px", lineHeight: 1.5,
+                whiteSpace: "pre-wrap",
+              }}
+            >
+              {m.text}
+            </div>
+          ))}
+          {loading && (
+            <div style={{
+              alignSelf: "flex-start", fontSize: "12px", color: "#888",
+              padding: "4px 8px",
+            }}>
+              Interviewer is typing…
+            </div>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div style={{
+          marginBottom: "10px", backgroundColor: "#FAEEDA",
+          color: "#633806", fontSize: "13px", padding: "10px 12px", borderRadius: "8px",
+        }}>
+          {error}
+        </div>
+      )}
+
+      {!limitReached && (
+        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+          <textarea
+            value={input}
+            onChange={(e) => onInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            disabled={loading}
+            placeholder="Ask a clarifying question…"
+            rows={1}
+            style={{
+              flex: 1, minHeight: "44px", maxHeight: "120px",
+              border: "1px solid #e5e5e5", borderRadius: "10px",
+              padding: "10px 12px", fontSize: "14px", lineHeight: 1.5,
+              fontFamily: "inherit", resize: "vertical", outline: "none",
+              boxSizing: "border-box", color: "#1a1a1a",
+            }}
+          />
+          <button
+            type="button"
+            onClick={onSend}
+            disabled={loading || !input.trim()}
+            style={{
+              height: "44px", padding: "0 14px",
+              backgroundColor: loading || !input.trim() ? "#a8a4d8" : "#534AB7",
+              color: "#ffffff", border: "none", borderRadius: "10px",
+              fontSize: "13px", fontWeight: 500,
+              cursor: loading || !input.trim() ? "not-allowed" : "pointer",
+              fontFamily: "inherit",
+              display: "inline-flex", alignItems: "center", gap: "6px",
+            }}
+          >
+            <Send size={14} /> Send
+          </button>
+        </div>
+      )}
+
+      {limitReached && (
+        <div style={{
+          fontSize: "12px", color: "#888", marginBottom: "12px",
+          fontStyle: "italic",
+        }}>
+          You've reached the clarification limit. Time to answer.
+        </div>
+      )}
+
+      <div style={{
+        display: "flex", justifyContent: "space-between", alignItems: "center",
+        marginTop: "14px", gap: "10px", flexWrap: "wrap",
+      }}>
+        {history.length === 0 ? (
+          <button
+            type="button"
+            onClick={onSkip}
+            style={{
+              background: "none", border: "none", padding: 0,
+              color: "#666", fontSize: "13px", textDecoration: "underline",
+              cursor: "pointer", fontFamily: "inherit",
+            }}
+          >
+            Skip — I'll make assumptions
+          </button>
+        ) : <span />}
+        <button
+          type="button"
+          onClick={onReady}
+          disabled={!canReady && history.length === 0}
+          style={{
+            backgroundColor: canReady || limitReached ? "#534AB7" : "#a8a4d8",
+            color: "#ffffff", border: "none", borderRadius: "8px",
+            padding: "10px 16px", fontSize: "14px", fontWeight: 500,
+            cursor: canReady || limitReached ? "pointer" : "not-allowed",
+            fontFamily: "inherit",
+          }}
+        >
+          I'm ready to answer →
+        </button>
+      </div>
     </div>
   );
 }
