@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Flame, Sparkles, ChevronDown } from "lucide-react";
+import { Flame, Sparkles, ChevronDown, Home } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
+import { HomeButton } from "@/components/HomeButton";
 
 export type Feedback = {
   overall_score: number;
@@ -105,9 +106,7 @@ function FeedbackView() {
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="min-h-screen">
       <div className="mx-auto" style={{ maxWidth: "600px", padding: "24px" }}>
         <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 32px", alignItems: "center", marginBottom: "20px" }}>
-          <Link to="/practice" aria-label="Back to practice" style={{ color: "#1a1a1a", textDecoration: "none", display: "inline-flex" }}>
-            <ArrowLeft size={20} />
-          </Link>
+          <HomeButton />
           <div style={{ textAlign: "center", color: "#1a1a1a", fontSize: "15px", fontWeight: 500 }}>Your feedback</div>
           <div />
         </div>
@@ -203,7 +202,8 @@ function FeedbackView() {
         <Link to="/practice" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "48px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", fontSize: "15px", fontWeight: 500, textDecoration: "none" }}>
           Practice another question →
         </Link>
-        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "44px", backgroundColor: "#ffffff", border: "1px solid #534AB7", color: "#534AB7", borderRadius: "8px", fontSize: "14px", fontWeight: 500, textDecoration: "none", marginTop: "10px" }}>
+        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", height: "44px", backgroundColor: "#ffffff", border: "1px solid #534AB7", color: "#534AB7", borderRadius: "8px", fontSize: "14px", fontWeight: 500, textDecoration: "none", marginTop: "10px" }}>
+          <Home size={16} />
           Back to dashboard
         </Link>
       </div>

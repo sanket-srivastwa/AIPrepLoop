@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Mic, Square, Plus, Send } from "lucide-react";
+import { Mic, Square, Plus, Send } from "lucide-react";
+import { HomeButton } from "@/components/HomeButton";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useAuth } from "@/hooks/use-auth";
@@ -414,9 +415,7 @@ function Practice() {
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="min-h-screen">
       <div className="mx-auto" style={{ maxWidth: "600px", padding: "24px" }}>
         <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 32px", alignItems: "center", marginBottom: "20px" }}>
-          <Link to="/dashboard" aria-label="Back to dashboard" style={{ display: "inline-flex", color: "#1a1a1a", textDecoration: "none" }}>
-            <ArrowLeft size={20} />
-          </Link>
+          <HomeButton />
           <div style={{ textAlign: "center", color: "#534AB7", fontSize: "15px", fontWeight: 500 }}>PM Interview Coach</div>
           <div />
         </div>

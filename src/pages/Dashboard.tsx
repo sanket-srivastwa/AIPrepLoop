@@ -4,6 +4,7 @@ import { LogOut, Plus, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { AddInterviewModal } from "@/components/AddInterviewModal";
+import { HomeButton } from "@/components/HomeButton";
 import { useAuth } from "@/hooks/use-auth";
 import {
   AlertDialog,
@@ -161,8 +162,11 @@ function Dashboard() {
       <div className="mx-auto" style={{ maxWidth: "640px", padding: "24px" }}>
         {/* Top bar */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
-          <div style={{ color: "#534AB7", fontSize: "15px", fontWeight: 500 }}>
-            PM Interview Coach
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <HomeButton />
+            <div style={{ color: "#534AB7", fontSize: "15px", fontWeight: 500 }}>
+              PM Interview Coach
+            </div>
           </div>
           <button
             type="button"

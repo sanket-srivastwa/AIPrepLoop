@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { HomeButton } from "@/components/HomeButton";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 
@@ -67,9 +68,7 @@ function History() {
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="min-h-screen">
       <div className="mx-auto" style={{ maxWidth: "600px", padding: "24px" }}>
         <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 32px", alignItems: "center", marginBottom: "20px" }}>
-          <Link to="/dashboard" aria-label="Back" style={{ color: "#1a1a1a", textDecoration: "none", display: "inline-flex" }}>
-            <ArrowLeft size={20} />
-          </Link>
+          <HomeButton />
           <div style={{ textAlign: "center", color: "#1a1a1a", fontSize: "15px", fontWeight: 500 }}>Your sessions</div>
           <div />
         </div>
