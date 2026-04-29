@@ -82,6 +82,7 @@ function Practice() {
   const [searchParams, setSearchParams] = useSearchParams();
   const qid = searchParams.get("qid") ?? undefined;
   const cqid = searchParams.get("cqid") ?? undefined;
+  const companyParam = searchParams.get("company") ?? undefined;
 
   const [filter, setFilter] = useState<Filter>("All");
   const [question, setQuestion] = useState<ActiveQuestion>(() => {
@@ -140,14 +141,20 @@ function Practice() {
       const list = parseInterviews(data?.interviews).filter((i) => i.status === "active");
       setInterviews(list);
       try {
-        const saved = localStorage.getItem("pmcoach.practiceCompany");
-        if (saved && list.find((i) => i.company === saved)) setCompany(saved);
-        else if (list.length) setCompany(list[0].company);
+        const fromUrl = companyParam && list.find((i) => i.company.toLowerCase() === companyParam.toLowerCase())?.company;
+        if (fromUrl) {
+          setCompany(fromUrl);
+          try { localStorage.setItem("pmcoach.practiceCompany", fromUrl); } catch {}
+        } else {
+          const saved = localStorage.getItem("pmcoach.practiceCompany");
+          if (saved && list.find((i) => i.company === saved)) setCompany(saved);
+          else if (list.length) setCompany(list[0].company);
+        }
       } catch {
         if (list.length) setCompany(list[0].company);
       }
     })();
-  }, [user]);
+  }, [user, companyParam]);
 
   const handleModeChange = (mode: AnswerMode) => {
     setAnswerMode(mode);
