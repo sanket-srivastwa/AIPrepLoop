@@ -13,8 +13,10 @@ type AnswerMode = "type" | "speak";
 const ANSWER_MODE_KEY = "pmcoach.answerMode";
 
 type InterviewPhase = "clarification" | "answering" | "feedback";
-type ClarifyMsg = { role: "user" | "interviewer"; text: string };
-const MAX_CLARIFY_EXCHANGES = 4;
+type ChatPhaseTag = "clarification" | "answer";
+type ChatMsg = { role: "user" | "interviewer"; text: string; phase: ChatPhaseTag };
+
+const READY_REGEX = /\b(i['’]?m ready|ready to answer|let me (start|begin)|i['’]?ll (start|begin)|start my answer|begin my answer|i['’]?m going to (start|begin)|here['’]?s my answer)\b/i;
 
 function isChromeOrEdge(): boolean {
   if (typeof navigator === "undefined") return false;
