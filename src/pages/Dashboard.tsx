@@ -596,3 +596,26 @@ const secondaryCta: React.CSSProperties = {
   border: "1px solid #534AB7", color: "#534AB7",
   borderRadius: "8px", fontSize: "14px", fontWeight: 500, textDecoration: "none", marginTop: "10px",
 };
+
+function companyInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, name.length >= 2 ? 2 : 1).toUpperCase();
+}
+
+function companyPalette(name: string): { bg: string; fg: string } {
+  const k = name.trim().toLowerCase();
+  if (k === "google") return { bg: "#E6F1FB", fg: "#185FA5" };
+  if (k === "meta" || k === "facebook") return { bg: "#EEEDFE", fg: "#534AB7" };
+  if (k === "amazon") return { bg: "#FAEEDA", fg: "#633806" };
+  if (k === "microsoft") return { bg: "#E1F5EE", fg: "#085041" };
+  return { bg: "#f4f4f5", fg: "#666666" };
+}
+
+function renderDaysBadge(days: number | null): { label: string; bg: string; fg: string } {
+  if (days === null) return { label: "No date set", bg: "#f4f4f5", fg: "#888888" };
+  const d = days < 0 ? 0 : days;
+  if (d < 7) return { label: `${d} days`, bg: "#FAECE7", fg: "#993C1D" };
+  if (d <= 14) return { label: `${d} days`, bg: "#FAEEDA", fg: "#633806" };
+  return { label: `${d} days`, bg: "#E1F5EE", fg: "#085041" };
+}
