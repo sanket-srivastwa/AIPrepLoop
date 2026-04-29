@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Mic, Square } from "lucide-react";
+import { ArrowLeft, Mic, Square, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useAuth } from "@/hooks/use-auth";
 import { questions, categories, type Question, type QuestionCategory } from "@/data/questions";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { parseInterviews, type Interview } from "@/lib/interviews";
+import { AddCustomQuestionModal } from "@/components/AddCustomQuestionModal";
 
 type AnswerMode = "type" | "speak";
 const ANSWER_MODE_KEY = "pmcoach.answerMode";
@@ -18,6 +19,35 @@ function isChromeOrEdge(): boolean {
 }
 
 type Filter = "All" | QuestionCategory;
+type Tab = "bank" | "mine";
+
+interface CustomQuestion {
+  id: string;
+  question_text: string;
+  question_type: string;
+  company: string | null;
+  is_public: boolean;
+  created_at: string;
+}
+
+interface ActiveQuestion {
+  source: "bank" | "custom";
+  id: string;
+  text: string;
+  category: string;
+  company?: string | null;
+}
+
+function bankToActive(q: Question): ActiveQuestion {
+  return { source: "bank", id: String(q.id), text: q.text, category: q.category };
+}
+
+function customToActive(q: CustomQuestion): ActiveQuestion {
+  return {
+    source: "custom", id: q.id, text: q.question_text,
+    category: q.question_type, company: q.company,
+  };
+}
 
 function pickRandom<T>(arr: T[], exclude?: T): T {
   if (arr.length === 0) throw new Error("No questions");
@@ -42,16 +72,17 @@ export default function PracticePage() {
 function Practice() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qid = searchParams.get("qid") ?? undefined;
+  const cqid = searchParams.get("cqid") ?? undefined;
 
   const [filter, setFilter] = useState<Filter>("All");
-  const [question, setQuestion] = useState<Question>(() => {
+  const [question, setQuestion] = useState<ActiveQuestion>(() => {
     if (qid) {
       const found = questions.find((q) => String(q.id) === qid);
-      if (found) return found;
+      if (found) return bankToActive(found);
     }
-    return questions[0];
+    return bankToActive(questions[0]);
   });
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
@@ -60,6 +91,9 @@ function Practice() {
   const [browserOk, setBrowserOk] = useState(true);
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [company, setCompany] = useState<string>("");
+  const [tab, setTab] = useState<Tab>("bank");
+  const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
+  const [addModalOpen, setAddModalOpen] = useState(false);
 
   const speech = useSpeechRecognition({
     onTranscript: (text) => setAnswer(text),
@@ -107,13 +141,47 @@ function Practice() {
   useEffect(() => {
     if (!qid) return;
     const found = questions.find((q) => String(q.id) === qid);
-    if (found && found.id !== question.id) {
-      setQuestion(found);
+    if (found && (question.source !== "bank" || String(found.id) !== question.id)) {
+      setQuestion(bankToActive(found));
       setAnswer("");
       setError(null);
+      setTab("bank");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qid]);
+
+  const loadCustomQuestions = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("custom_questions")
+      .select("id, question_text, question_type, company, is_public, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    setCustomQuestions(data ?? []);
+    return data ?? [];
+  }, [user]);
+
+  useEffect(() => {
+    void loadCustomQuestions();
+  }, [loadCustomQuestions]);
+
+  // Load a custom question if cqid is in URL
+  useEffect(() => {
+    if (!cqid || !user) return;
+    (async () => {
+      const { data } = await supabase
+        .from("custom_questions")
+        .select("id, question_text, question_type, company, is_public, created_at")
+        .eq("id", cqid)
+        .maybeSingle();
+      if (data) {
+        setQuestion(customToActive(data as CustomQuestion));
+        setAnswer("");
+        setError(null);
+        setTab("mine");
+      }
+    })();
+  }, [cqid, user]);
 
   const filteredQuestions = useMemo(
     () => (filter === "All" ? questions : questions.filter((q) => q.category === filter)),
@@ -121,18 +189,26 @@ function Practice() {
   );
 
   const handleNext = () => {
-    setQuestion(pickRandom(filteredQuestions, question));
+    const cur = question.source === "bank"
+      ? filteredQuestions.find((q) => String(q.id) === question.id)
+      : undefined;
+    setQuestion(bankToActive(pickRandom(filteredQuestions, cur)));
     setAnswer(""); setError(null);
+    if (cqid) setSearchParams({}, { replace: true });
   };
   const handleShuffle = () => {
-    setQuestion(pickRandom(questions, question));
+    const cur = question.source === "bank"
+      ? questions.find((q) => String(q.id) === question.id)
+      : undefined;
+    setQuestion(bankToActive(pickRandom(questions, cur)));
     setFilter("All"); setAnswer(""); setError(null);
+    if (cqid) setSearchParams({}, { replace: true });
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
     const pool = f === "All" ? questions : questions.filter((q) => q.category === f);
-    if (!pool.find((q) => q.id === question.id)) {
-      setQuestion(pickRandom(pool));
+    if (question.source !== "bank" || !pool.find((q) => String(q.id) === question.id)) {
+      setQuestion(bankToActive(pickRandom(pool)));
       setAnswer(""); setError(null);
     }
   };
@@ -153,7 +229,7 @@ function Practice() {
           question_type: question.category,
           question_text: question.text,
           user_answer: answer,
-          company: company || null,
+          company: company || question.company || null,
         },
       });
       if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
@@ -163,6 +239,31 @@ function Practice() {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);
     }
+  };
+
+  const handleAddCustom = async (input: {
+    question_text: string;
+    question_type: string;
+    company: string | null;
+    is_public: boolean;
+  }) => {
+    if (!user) throw new Error("Not signed in");
+    const { error: insErr } = await supabase.from("custom_questions").insert({
+      user_id: user.id,
+      question_text: input.question_text,
+      question_type: input.question_type,
+      company: input.company,
+      is_public: input.is_public,
+    });
+    if (insErr) throw insErr;
+    await loadCustomQuestions();
+  };
+
+  const handlePracticeCustom = (q: CustomQuestion) => {
+    setQuestion(customToActive(q));
+    setAnswer("");
+    setError(null);
+    setSearchParams({ cqid: q.id }, { replace: true });
   };
 
   const filterButtons: Filter[] = ["All", ...categories];
@@ -218,43 +319,186 @@ function Practice() {
           })}
         </div>
 
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
-          {filterButtons.map((f) => {
-            const active = filter === f;
+        {tab === "bank" && (
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+            {filterButtons.map((f) => {
+              const active = filter === f;
+              return (
+                <button key={f} type="button" onClick={() => handleFilterChange(f)} disabled={loading}
+                  style={{
+                    backgroundColor: active ? "#534AB7" : "#ffffff",
+                    color: active ? "#ffffff" : "#1a1a1a",
+                    border: `1px solid ${active ? "#534AB7" : "#e5e5e5"}`,
+                    borderRadius: "20px", padding: "6px 14px", fontSize: "13px", fontWeight: 500,
+                    cursor: loading ? "not-allowed" : "pointer", fontFamily: "inherit",
+                  }}>
+                  {f}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Tabs: Question bank | My questions */}
+        <div
+          style={{
+            display: "flex", gap: "20px", borderBottom: "1px solid #e5e5e5",
+            marginBottom: "16px",
+          }}
+        >
+          {([
+            { key: "bank", label: "Question bank" },
+            { key: "mine", label: "My questions" },
+          ] as { key: Tab; label: string }[]).map((t) => {
+            const active = tab === t.key;
             return (
-              <button key={f} type="button" onClick={() => handleFilterChange(f)} disabled={loading}
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
                 style={{
-                  backgroundColor: active ? "#534AB7" : "#ffffff",
-                  color: active ? "#ffffff" : "#1a1a1a",
-                  border: `1px solid ${active ? "#534AB7" : "#e5e5e5"}`,
-                  borderRadius: "20px", padding: "6px 14px", fontSize: "13px", fontWeight: 500,
-                  cursor: loading ? "not-allowed" : "pointer", fontFamily: "inherit",
-                }}>
-                {f}
+                  background: "none", border: "none", padding: "8px 0",
+                  fontSize: "13px", fontWeight: 500, fontFamily: "inherit",
+                  cursor: "pointer",
+                  color: active ? "#534AB7" : "#666",
+                  borderBottom: `2px solid ${active ? "#534AB7" : "transparent"}`,
+                  marginBottom: "-1px",
+                }}
+              >
+                {t.label}
               </button>
             );
           })}
         </div>
 
-        <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "16px" }}>
-          <span style={{ backgroundColor: "#EEEDFE", color: "#534AB7", fontSize: "12px", padding: "3px 10px", borderRadius: "20px", fontWeight: 500 }}>
-            {question.category}
-          </span>
-          <h1 style={{ fontSize: "16px", fontWeight: 500, color: "#1a1a1a", lineHeight: 1.6, marginTop: "12px", marginBottom: "16px" }}>
-            {question.text}
-          </h1>
-          <div style={{ height: "1px", backgroundColor: "#e5e5e5", marginBottom: "14px" }} />
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button type="button" onClick={handleNext} disabled={loading}
-              style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-              Next question
-            </button>
-            <button type="button" onClick={handleShuffle} disabled={loading}
-              style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-              Shuffle
-            </button>
+        {tab === "bank" ? (
+          <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "16px" }}>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+              <span style={badgeStyle}>{question.category}</span>
+              {question.source === "custom" && <span style={customBadgeStyle}>Custom</span>}
+              {question.company && <span style={companyTagStyle}>{question.company}</span>}
+            </div>
+            <h1 style={{ fontSize: "16px", fontWeight: 500, color: "#1a1a1a", lineHeight: 1.6, marginTop: "12px", marginBottom: "16px" }}>
+              {question.text}
+            </h1>
+            <div style={{ height: "1px", backgroundColor: "#e5e5e5", marginBottom: "14px" }} />
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button type="button" onClick={handleNext} disabled={loading}
+                style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+                Next question
+              </button>
+              <button type="button" onClick={handleShuffle} disabled={loading}
+                style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+                Shuffle
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div style={{ marginBottom: "16px" }}>
+            <div
+              style={{
+                display: "flex", justifyContent: "space-between",
+                alignItems: "center", marginBottom: "12px",
+              }}
+            >
+              <div style={{ fontSize: "13px", color: "#666" }}>
+                {customQuestions.length} {customQuestions.length === 1 ? "question" : "questions"}
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(true)}
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: "6px",
+                  backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                  borderRadius: "8px", padding: "6px 12px",
+                  fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                }}
+              >
+                <Plus size={14} /> Add question
+              </button>
+            </div>
+
+            {question.source === "custom" && (
+              <div
+                style={{
+                  backgroundColor: "#ffffff", border: "1px solid #534AB7",
+                  borderRadius: "12px", padding: "16px", marginBottom: "12px",
+                }}
+              >
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                  <span style={badgeStyle}>{question.category}</span>
+                  <span style={customBadgeStyle}>Custom</span>
+                  {question.company && <span style={companyTagStyle}>{question.company}</span>}
+                </div>
+                <div
+                  style={{
+                    fontSize: "12px", color: "#534AB7", fontWeight: 500,
+                    marginTop: "10px",
+                  }}
+                >
+                  Now practicing
+                </div>
+                <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "4px" }}>
+                  {question.text}
+                </div>
+              </div>
+            )}
+
+            {customQuestions.length === 0 ? (
+              <div
+                style={{
+                  border: "1px dashed #e5e5e5", borderRadius: "12px",
+                  padding: "24px", textAlign: "center", color: "#666", fontSize: "14px",
+                }}
+              >
+                You haven't added any custom questions yet.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                {customQuestions.map((cq) => (
+                  <div
+                    key={cq.id}
+                    style={{
+                      backgroundColor: "#ffffff", border: "1px solid #e5e5e5",
+                      borderRadius: "12px", padding: "14px",
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={badgeStyle}>{cq.question_type}</span>
+                      {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
+                      {cq.is_public && (
+                        <span style={{ ...companyTagStyle, backgroundColor: "#f3f4f6", color: "#666" }}>
+                          Public
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5,
+                        marginTop: "10px", marginBottom: "12px",
+                      }}
+                    >
+                      {cq.question_text}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePracticeCustom(cq)}
+                      disabled={loading}
+                      style={{
+                        backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                        borderRadius: "8px", padding: "6px 14px",
+                        fontSize: "13px", fontWeight: 500, cursor: "pointer",
+                        fontFamily: "inherit",
+                      }}
+                    >
+                      Practice
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div>
           <label htmlFor="answer" style={{ display: "block", fontSize: "13px", fontWeight: 500, color: "#1a1a1a", marginBottom: "8px" }}>
@@ -321,6 +565,26 @@ function Practice() {
           </button>
         </div>
       </div>
+      <AddCustomQuestionModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onAdd={handleAddCustom}
+      />
     </div>
   );
 }
+
+const badgeStyle: React.CSSProperties = {
+  backgroundColor: "#EEEDFE", color: "#534AB7", fontSize: "12px",
+  padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
+};
+
+const customBadgeStyle: React.CSSProperties = {
+  backgroundColor: "#FAEEDA", color: "#633806", fontSize: "12px",
+  padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
+};
+
+const companyTagStyle: React.CSSProperties = {
+  backgroundColor: "#f3f4f6", color: "#1a1a1a", fontSize: "12px",
+  padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
+};

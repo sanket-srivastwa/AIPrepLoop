@@ -38,6 +38,7 @@ function Dashboard() {
   const [scoresByCompany, setScoresByCompany] = useState<Record<string, number>>({});
   const [overallScore, setOverallScore] = useState(0);
   const [sessionsThisWeek, setSessionsThisWeek] = useState(0);
+  const [customQuestionCount, setCustomQuestionCount] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCompany, setEditCompany] = useState("");
@@ -75,6 +76,12 @@ function Dashboard() {
       }
       setScoresByCompany(avg);
     }
+
+    const { count } = await supabase
+      .from("custom_questions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id);
+    setCustomQuestionCount(count ?? 0);
   }, [user]);
 
   useEffect(() => {
@@ -360,6 +367,11 @@ function Dashboard() {
           <div style={{ fontSize: "13px", color: "#666", marginTop: "10px" }}>
             Sessions this week: {sessionsThisWeek}
           </div>
+          {customQuestionCount > 0 && (
+            <div style={{ fontSize: "13px", color: "#666", marginTop: "4px" }}>
+              {customQuestionCount} {customQuestionCount === 1 ? "question" : "questions"} added by you
+            </div>
+          )}
         </div>
 
         {/* CTAs */}
