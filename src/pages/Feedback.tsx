@@ -17,6 +17,7 @@ export type Feedback = {
   biggest_gap: string;
   what_worked: string;
   model_answer_outline: string;
+  clarification_quality?: { score: number; comment: string };
   next_question_type: string;
 };
 
@@ -138,6 +139,19 @@ function FeedbackView() {
             })}
           </div>
         </div>
+
+        {feedback.clarification_quality && (
+          <div style={{ backgroundColor: "#EEEDFE", border: "1px solid #d8d4f5", borderRadius: "12px", padding: "20px", marginBottom: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px" }}>
+              <span style={{ fontSize: "14px", fontWeight: 500, color: "#3a338f" }}>Clarification quality</span>
+              <span style={{ fontSize: "13px", fontWeight: 500, color: "#3a338f" }}>{feedback.clarification_quality.score}/100</span>
+            </div>
+            <div style={{ width: "100%", height: "5px", backgroundColor: "#ffffff", borderRadius: "3px", overflow: "hidden", marginBottom: "10px" }}>
+              <div style={{ width: `${feedback.clarification_quality.score}%`, height: "100%", backgroundColor: "#534AB7" }} />
+            </div>
+            <p style={{ fontSize: "13px", color: "#3a338f", lineHeight: 1.6, margin: 0 }}>{feedback.clarification_quality.comment}</p>
+          </div>
+        )}
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
           <div style={{ backgroundColor: "#E1F5EE", borderRadius: "12px", padding: "16px" }}>
