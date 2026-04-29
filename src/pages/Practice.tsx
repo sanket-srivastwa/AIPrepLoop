@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Mic, Square, Plus } from "lucide-react";
+import { ArrowLeft, Mic, Square, Plus, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,6 +11,10 @@ import { AddCustomQuestionModal } from "@/components/AddCustomQuestionModal";
 
 type AnswerMode = "type" | "speak";
 const ANSWER_MODE_KEY = "pmcoach.answerMode";
+
+type InterviewPhase = "clarification" | "answering" | "feedback";
+type ClarifyMsg = { role: "user" | "interviewer"; text: string };
+const MAX_CLARIFY_EXCHANGES = 4;
 
 function isChromeOrEdge(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -95,6 +99,20 @@ function Practice() {
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [addModalOpen, setAddModalOpen] = useState(false);
 
+  // Clarification phase state
+  const [phase, setPhase] = useState<InterviewPhase>("clarification");
+  const [clarifyHistory, setClarifyHistory] = useState<ClarifyMsg[]>([]);
+  const [clarifyInput, setClarifyInput] = useState("");
+  const [clarifyLoading, setClarifyLoading] = useState(false);
+  const [clarifyError, setClarifyError] = useState<string | null>(null);
+
+  const resetClarification = useCallback(() => {
+    setPhase("clarification");
+    setClarifyHistory([]);
+    setClarifyInput("");
+    setClarifyError(null);
+  }, []);
+
   const speech = useSpeechRecognition({
     onTranscript: (text) => setAnswer(text),
   });
@@ -146,6 +164,7 @@ function Practice() {
       setAnswer("");
       setError(null);
       setTab("bank");
+      resetClarification();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qid]);
@@ -179,9 +198,10 @@ function Practice() {
         setAnswer("");
         setError(null);
         setTab("mine");
+        resetClarification();
       }
     })();
-  }, [cqid, user]);
+  }, [cqid, user, resetClarification]);
 
   const filteredQuestions = useMemo(
     () => (filter === "All" ? questions : questions.filter((q) => q.category === filter)),
@@ -195,6 +215,7 @@ function Practice() {
     setQuestion(bankToActive(pickRandom(filteredQuestions, cur)));
     setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
+    resetClarification();
   };
   const handleShuffle = () => {
     const cur = question.source === "bank"
@@ -203,6 +224,7 @@ function Practice() {
     setQuestion(bankToActive(pickRandom(questions, cur)));
     setFilter("All"); setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
+    resetClarification();
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
@@ -210,6 +232,7 @@ function Practice() {
     if (question.source !== "bank" || !pool.find((q) => String(q.id) === question.id)) {
       setQuestion(bankToActive(pickRandom(pool)));
       setAnswer(""); setError(null);
+      resetClarification();
     }
   };
 
@@ -226,10 +249,12 @@ function Practice() {
     try {
       const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
         body: {
+          mode: "feedback",
           question_type: question.category,
           question_text: question.text,
           user_answer: answer,
           company: company || question.company || null,
+          clarification_history: clarifyHistory,
         },
       });
       if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
@@ -239,6 +264,51 @@ function Practice() {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);
     }
+  };
+
+  const userExchangeCount = clarifyHistory.filter((m) => m.role === "user").length;
+  const clarifyLimitReached = userExchangeCount >= MAX_CLARIFY_EXCHANGES;
+
+  const handleSendClarify = async () => {
+    const text = clarifyInput.trim();
+    if (!text || clarifyLoading || clarifyLimitReached) return;
+    setClarifyError(null);
+    const nextHistory: ClarifyMsg[] = [...clarifyHistory, { role: "user", text }];
+    setClarifyHistory(nextHistory);
+    setClarifyInput("");
+    setClarifyLoading(true);
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
+        body: {
+          mode: "clarify",
+          question_text: question.text,
+          company: company || question.company || null,
+          clarification_history: nextHistory,
+        },
+      });
+      if (fnErr) throw new Error(fnErr.message || "Failed");
+      const reply = (data?.reply as string | undefined)?.trim();
+      if (!reply) throw new Error(data?.error || "No reply");
+      setClarifyHistory([...nextHistory, { role: "interviewer", text: reply }]);
+    } catch (err) {
+      setClarifyError(err instanceof Error ? err.message : "Something went wrong");
+      // Roll back the user message so they can retry
+      setClarifyHistory(clarifyHistory);
+      setClarifyInput(text);
+    } finally {
+      setClarifyLoading(false);
+    }
+  };
+
+  const handleReadyToAnswer = () => {
+    if (clarifyHistory.length > 0) {
+      setClarifyHistory((h) => [...h, { role: "interviewer", text: "Great. Go ahead." }]);
+    }
+    setPhase("answering");
+  };
+
+  const handleSkipClarification = () => {
+    setPhase("answering");
   };
 
   const handleAddCustom = async (input: {
@@ -264,6 +334,7 @@ function Practice() {
     setAnswer("");
     setError(null);
     setSearchParams({ cqid: q.id }, { replace: true });
+    resetClarification();
   };
 
   const filterButtons: Filter[] = ["All", ...categories];
