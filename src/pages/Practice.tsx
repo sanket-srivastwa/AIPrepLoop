@@ -642,99 +642,18 @@ function Practice() {
           </div>
         )}
 
-        {phase === "clarification" ? (
-          <ClarificationPanel
-            history={clarifyHistory}
-            input={clarifyInput}
-            onInputChange={setClarifyInput}
-            onSend={handleSendClarify}
-            onReady={handleReadyToAnswer}
-            onSkip={handleSkipClarification}
-            loading={clarifyLoading}
-            error={clarifyError}
-            limitReached={clarifyLimitReached}
-            userExchangeCount={userExchangeCount}
-          />
-        ) : (
-        <div style={{ animation: "fadeIn 0.3s ease" }}>
-          {clarifyHistory.length > 0 && (
-            <details style={{ marginBottom: "16px", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "12px 16px", background: "#fafafa" }}>
-              <summary style={{ cursor: "pointer", fontSize: "13px", color: "#534AB7", fontWeight: 500 }}>
-                Clarification recap ({clarifyHistory.filter((m) => m.role === "user").length} {clarifyHistory.filter((m) => m.role === "user").length === 1 ? "question" : "questions"})
-              </summary>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "10px" }}>
-                {clarifyHistory.map((m, i) => (
-                  <div key={i} style={{ fontSize: "12px", color: m.role === "interviewer" ? "#3a338f" : "#444" }}>
-                    <strong>{m.role === "interviewer" ? "Interviewer" : "You"}:</strong> {m.text}
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
-          <label htmlFor="answer" style={{ display: "block", fontSize: "13px", fontWeight: 500, color: "#1a1a1a", marginBottom: "8px" }}>
-            Your answer
-          </label>
-          <textarea
-            id="answer"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            disabled={loading}
-            placeholder="Start with clarifying questions. Then define the user and their goal. Work through your framework step by step..."
-            style={{
-              width: "100%", minHeight: "220px", border: "1px solid #e5e5e5",
-              borderRadius: "8px", padding: "14px", fontSize: "14px", lineHeight: 1.7,
-              fontFamily: "inherit", resize: "vertical", outline: "none", boxSizing: "border-box",
-              color: "#1a1a1a", backgroundColor: loading ? "#fafafa" : "#ffffff",
-            }}
-          />
-
-          {answerMode === "speak" && (
-            <div style={{ marginTop: "12px" }}>
-              {!speech.supported && (
-                <div style={{ backgroundColor: "#FAEEDA", color: "#633806", fontSize: "13px", padding: "10px 12px", borderRadius: "8px", marginBottom: "10px" }}>
-                  Voice input isn't supported in this browser. Voice input works best in Chrome.
-                </div>
-              )}
-              {speech.supported && !browserOk && (
-                <div style={{ backgroundColor: "#EEEDFE", color: "#3a338f", fontSize: "13px", padding: "10px 12px", borderRadius: "8px", marginBottom: "10px" }}>
-                  Voice input works best in Chrome.
-                </div>
-              )}
-              <button type="button" onClick={handleToggleRecording} disabled={loading || !speech.supported}
-                style={{
-                  display: "inline-flex", alignItems: "center", gap: "8px",
-                  padding: "8px 14px", borderRadius: "8px",
-                  border: speech.listening ? "1px solid #EF9F27" : "1px solid #534AB7",
-                  backgroundColor: speech.listening ? "#FAEEDA" : "#ffffff",
-                  color: speech.listening ? "#633806" : "#534AB7",
-                  fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
-                }}>
-                {speech.listening ? <><Square size={14} /> Stop recording</> : <><Mic size={14} /> Start recording</>}
-              </button>
-              {speech.error && (
-                <div style={{ marginTop: "8px", color: "#b94a3b", fontSize: "12px" }}>{speech.error}</div>
-              )}
-            </div>
-          )}
-
-          {error && (
-            <div style={{ marginTop: "12px", backgroundColor: "#FAEEDA", color: "#633806", fontSize: "13px", padding: "10px 12px", borderRadius: "8px" }}>
-              {error}
-            </div>
-          )}
-
-          <button type="button" onClick={handleSubmit} disabled={loading || !answer.trim()}
-            style={{
-              marginTop: "16px", width: "100%", height: "48px",
-              backgroundColor: loading || !answer.trim() ? "#a8a4d8" : "#534AB7",
-              color: "#ffffff", border: "none", borderRadius: "8px",
-              fontSize: "15px", fontWeight: 500,
-              cursor: loading || !answer.trim() ? "not-allowed" : "pointer", fontFamily: "inherit",
-            }}>
-            {loading ? "Generating feedback…" : "Get feedback →"}
-          </button>
-        </div>
-        )}
+        <UnifiedChat
+          phase={phase}
+          chat={chat}
+          input={chatInput}
+          onInputChange={setChatInput}
+          onSend={handleSendChat}
+          loading={chatLoading}
+          submitting={loading}
+          error={chatError || error}
+          onStartAnswer={handleStartAnswer}
+          showStartAnswer={phase === "clarification" && userClarifyCount >= 1}
+        />
       </div>
       <AddCustomQuestionModal
         open={addModalOpen}
@@ -745,84 +664,99 @@ function Practice() {
   );
 }
 
-interface ClarificationPanelProps {
-  history: ClarifyMsg[];
+interface UnifiedChatProps {
+  phase: InterviewPhase;
+  chat: ChatMsg[];
   input: string;
   onInputChange: (v: string) => void;
   onSend: () => void;
-  onReady: () => void;
-  onSkip: () => void;
   loading: boolean;
+  submitting: boolean;
   error: string | null;
-  limitReached: boolean;
-  userExchangeCount: number;
+  onStartAnswer: () => void;
+  showStartAnswer: boolean;
 }
 
-function ClarificationPanel({
-  history, input, onInputChange, onSend, onReady, onSkip,
-  loading, error, limitReached, userExchangeCount,
-}: ClarificationPanelProps) {
-  const canReady = userExchangeCount >= 1 && !loading;
+function UnifiedChat({
+  phase, chat, input, onInputChange, onSend,
+  loading, submitting, error, onStartAnswer, showStartAnswer,
+}: UnifiedChatProps) {
+  const isAnswering = phase === "answering";
+  const disabled = loading || submitting;
+  const canSend = !disabled && input.trim().length > 0;
+  const placeholder = isAnswering
+    ? "Type your full answer here..."
+    : "Type a clarifying question, or say 'I'm ready to answer'...";
+
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
         <span style={{
-          backgroundColor: "#EEEDFE", color: "#534AB7", fontSize: "11px",
+          backgroundColor: isAnswering ? "#FAEEDA" : "#EEEDFE",
+          color: isAnswering ? "#633806" : "#534AB7",
+          fontSize: "11px",
           padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
           textTransform: "uppercase", letterSpacing: "0.04em",
+          transition: "background-color 0.3s ease, color 0.3s ease",
         }}>
-          Clarification phase
-        </span>
-        <span style={{ fontSize: "12px", color: "#888" }}>
-          {userExchangeCount}/{MAX_CLARIFY_EXCHANGES} questions
+          {isAnswering ? "Answering" : "Clarifying"}
         </span>
       </div>
 
-      {history.length === 0 && (
-        <div style={{
-          backgroundColor: "#EEEDFE", color: "#3a338f",
-          fontSize: "13px", padding: "12px 14px", borderRadius: "10px",
-          marginBottom: "12px", lineHeight: 1.5,
-        }}>
-          Before you answer, you can ask the interviewer any clarifying questions. Real interviewers expect this — it shows structured thinking.
-        </div>
-      )}
-
-      {history.length > 0 && (
-        <div style={{
-          backgroundColor: "#fafafa", border: "1px solid #e5e5e5",
-          borderRadius: "12px", padding: "14px",
-          display: "flex", flexDirection: "column", gap: "10px",
-          marginBottom: "12px", maxHeight: "320px", overflowY: "auto",
-        }}>
-          {history.map((m, i) => (
-            <div
-              key={i}
-              style={{
-                alignSelf: m.role === "user" ? "flex-end" : "flex-start",
-                maxWidth: "82%",
-                backgroundColor: m.role === "user" ? "#534AB7" : "#ffffff",
-                color: m.role === "user" ? "#ffffff" : "#1a1a1a",
-                border: m.role === "user" ? "none" : "1px solid #e5e5e5",
-                borderRadius: "14px",
-                padding: "8px 12px",
-                fontSize: "13px", lineHeight: 1.5,
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {m.text}
-            </div>
-          ))}
-          {loading && (
-            <div style={{
-              alignSelf: "flex-start", fontSize: "12px", color: "#888",
-              padding: "4px 8px",
-            }}>
-              Interviewer is typing…
-            </div>
-          )}
-        </div>
-      )}
+      <div style={{
+        backgroundColor: "#fafafa", border: "1px solid #e5e5e5",
+        borderRadius: "12px", padding: "14px",
+        display: "flex", flexDirection: "column", gap: "10px",
+        marginBottom: "12px", maxHeight: "420px", overflowY: "auto",
+      }}>
+        {chat.length === 0 && (
+          <div style={{ fontSize: "13px", color: "#888", padding: "8px" }}>
+            Loading interviewer…
+          </div>
+        )}
+        {chat.map((m, i) => (
+          <div
+            key={i}
+            style={{
+              alignSelf: m.role === "user" ? "flex-end" : "flex-start",
+              maxWidth: "85%",
+              backgroundColor: m.role === "user" ? "#534AB7" : "#ffffff",
+              color: m.role === "user" ? "#ffffff" : "#1a1a1a",
+              border: m.role === "user" ? "none" : "1px solid #e5e5e5",
+              borderRadius: "14px",
+              padding: "10px 13px",
+              fontSize: "13px", lineHeight: 1.55,
+              whiteSpace: "pre-wrap",
+            }}
+          >
+            {m.text}
+            {m.phase === "answer" && (
+              <div style={{
+                marginTop: "6px", fontSize: "10px", opacity: 0.7,
+                textTransform: "uppercase", letterSpacing: "0.04em",
+              }}>
+                Your answer
+              </div>
+            )}
+          </div>
+        ))}
+        {loading && (
+          <div style={{
+            alignSelf: "flex-start", fontSize: "12px", color: "#888",
+            padding: "4px 8px",
+          }}>
+            Interviewer is typing…
+          </div>
+        )}
+        {submitting && (
+          <div style={{
+            alignSelf: "flex-start", fontSize: "12px", color: "#534AB7",
+            padding: "4px 8px",
+          }}>
+            Generating feedback…
+          </div>
+        )}
+      </div>
 
       {error && (
         <div style={{
@@ -833,88 +767,84 @@ function ClarificationPanel({
         </div>
       )}
 
-      {!limitReached && (
-        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
-          <textarea
-            value={input}
-            onChange={(e) => onInputChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                onSend();
-              }
-            }}
-            disabled={loading}
-            placeholder="Ask a clarifying question…"
-            rows={1}
-            style={{
-              flex: 1, minHeight: "44px", maxHeight: "120px",
-              border: "1px solid #e5e5e5", borderRadius: "10px",
-              padding: "10px 12px", fontSize: "14px", lineHeight: 1.5,
-              fontFamily: "inherit", resize: "vertical", outline: "none",
-              boxSizing: "border-box", color: "#1a1a1a",
-            }}
-          />
+      <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+        <textarea
+          value={input}
+          onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !isAnswering) {
+              e.preventDefault();
+              onSend();
+            }
+          }}
+          disabled={disabled}
+          placeholder={placeholder}
+          rows={isAnswering ? 6 : 1}
+          style={{
+            flex: 1,
+            minHeight: isAnswering ? "140px" : "44px",
+            maxHeight: isAnswering ? "400px" : "120px",
+            border: "1px solid #e5e5e5", borderRadius: "10px",
+            padding: "10px 12px", fontSize: "14px", lineHeight: 1.6,
+            fontFamily: "inherit", resize: "vertical", outline: "none",
+            boxSizing: "border-box", color: "#1a1a1a",
+            transition: "min-height 0.3s ease",
+          }}
+        />
+        {!isAnswering && (
           <button
             type="button"
             onClick={onSend}
-            disabled={loading || !input.trim()}
+            disabled={!canSend}
             style={{
               height: "44px", padding: "0 14px",
-              backgroundColor: loading || !input.trim() ? "#a8a4d8" : "#534AB7",
+              backgroundColor: !canSend ? "#a8a4d8" : "#534AB7",
               color: "#ffffff", border: "none", borderRadius: "10px",
               fontSize: "13px", fontWeight: 500,
-              cursor: loading || !input.trim() ? "not-allowed" : "pointer",
+              cursor: !canSend ? "not-allowed" : "pointer",
               fontFamily: "inherit",
               display: "inline-flex", alignItems: "center", gap: "6px",
             }}
           >
             <Send size={14} /> Send
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
-      {limitReached && (
-        <div style={{
-          fontSize: "12px", color: "#888", marginBottom: "12px",
-          fontStyle: "italic",
-        }}>
-          You've reached the clarification limit. Time to answer.
-        </div>
-      )}
-
-      <div style={{
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        marginTop: "14px", gap: "10px", flexWrap: "wrap",
-      }}>
-        {history.length === 0 ? (
-          <button
-            type="button"
-            onClick={onSkip}
-            style={{
-              background: "none", border: "none", padding: 0,
-              color: "#666", fontSize: "13px", textDecoration: "underline",
-              cursor: "pointer", fontFamily: "inherit",
-            }}
-          >
-            Skip — I'll make assumptions
-          </button>
-        ) : <span />}
+      {isAnswering && (
         <button
           type="button"
-          onClick={onReady}
-          disabled={!canReady && history.length === 0}
+          onClick={onSend}
+          disabled={!canSend}
           style={{
-            backgroundColor: canReady || limitReached ? "#534AB7" : "#a8a4d8",
+            marginTop: "12px", width: "100%", height: "48px",
+            backgroundColor: !canSend ? "#a8a4d8" : "#534AB7",
             color: "#ffffff", border: "none", borderRadius: "8px",
-            padding: "10px 16px", fontSize: "14px", fontWeight: 500,
-            cursor: canReady || limitReached ? "pointer" : "not-allowed",
-            fontFamily: "inherit",
+            fontSize: "15px", fontWeight: 500,
+            cursor: !canSend ? "not-allowed" : "pointer", fontFamily: "inherit",
           }}
         >
-          I'm ready to answer →
+          {submitting ? "Generating feedback…" : "Submit answer →"}
         </button>
-      </div>
+      )}
+
+      {showStartAnswer && !isAnswering && (
+        <div style={{ marginTop: "12px", display: "flex", justifyContent: "center" }}>
+          <button
+            type="button"
+            onClick={onStartAnswer}
+            disabled={disabled}
+            style={{
+              background: "none", border: "1px dashed #534AB7",
+              color: "#534AB7", borderRadius: "20px",
+              padding: "6px 14px", fontSize: "12px", fontWeight: 500,
+              cursor: disabled ? "not-allowed" : "pointer", fontFamily: "inherit",
+            }}
+          >
+            Start my answer →
+          </button>
+        </div>
+      )}
     </div>
   );
 }
