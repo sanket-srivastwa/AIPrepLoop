@@ -123,29 +123,29 @@ function History() {
     return { count: list.length, avg: Math.round(sum / list.length), best };
   }, [filteredSessions]);
 
-  // Focus areas (weakest dimensions) for the selected scope
+  // Focus areas grouped by question type for the selected scope
   const focusAreas = useMemo(() => {
-    const dimSums: Record<string, { sum: number; n: number }> = {};
+    const sums: Record<string, { sum: number; n: number; label: string }> = {};
     for (const s of filteredSessions) {
-      const dims = s.full_feedback_json?.dimensions;
-      if (!dims) continue;
-      for (const key of Object.keys(DIM_LABELS) as Array<keyof Dimensions>) {
-        const v = dims[key]?.score;
-        if (typeof v === "number") {
-          const k = String(key);
-          (dimSums[k] ??= { sum: 0, n: 0 });
-          dimSums[k].sum += v;
-          dimSums[k].n += 1;
-        }
-      }
+      const raw = (s.question_type ?? "").trim();
+      if (!raw) continue;
+      const k = raw.toLowerCase();
+      // Title-case the type (e.g. "product sense" -> "Product Sense")
+      const pretty = raw
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(" ");
+      (sums[k] ??= { sum: 0, n: 0, label: `${pretty} questions` });
+      sums[k].sum += s.overall_score;
+      sums[k].n += 1;
     }
-    const arr = Object.entries(dimSums).map(([k, v]) => ({
-      key: k as keyof Dimensions,
-      label: DIM_LABELS[k as keyof Dimensions],
+    const arr = Object.entries(sums).map(([k, v]) => ({
+      key: k,
+      label: v.label,
       avg: Math.round(v.sum / v.n),
     }));
     arr.sort((a, b) => a.avg - b.avg);
-    return arr.slice(0, 3);
+    return arr;
   }, [filteredSessions]);
 
   // Trend lines: per-company series of last-10 scores in chronological order
