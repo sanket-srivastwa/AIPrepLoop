@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { LogOut, Plus, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -37,7 +37,7 @@ function Dashboard() {
   const { user } = useAuth();
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [scoresByCompany, setScoresByCompany] = useState<Record<string, number>>({});
-  const [overallScore, setOverallScore] = useState(0);
+  const [companyStats, setCompanyStats] = useState<Record<string, { score: number | null; count: number; lastAt: string | null }>>({});
   const [sessionsThisWeek, setSessionsThisWeek] = useState(0);
   const [customQuestionCount, setCustomQuestionCount] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
@@ -63,19 +63,40 @@ function Dashboard() {
     if (sessions) {
       const weekAgo = Date.now() - 7 * 86400000;
       setSessionsThisWeek(sessions.filter((s) => new Date(s.created_at).getTime() >= weekAgo).length);
-      setOverallScore(sessions.length ? sessions[0].overall_score : 0);
 
-      const byCompany: Record<string, number[]> = {};
+      // Group by company key (lowercased). Empty/null company => "__general__"
+      const grouped: Record<string, { scores: number[]; lastAt: string | null }> = {};
       for (const s of sessions) {
-        const key = (s.company ?? "").trim();
-        if (!key) continue;
-        (byCompany[key] ??= []).push(s.overall_score);
+        const raw = (s.company ?? "").trim();
+        const key = raw ? raw.toLowerCase() : "__general__";
+        const g = (grouped[key] ??= { scores: [], lastAt: null });
+        g.scores.push(s.overall_score);
+        if (!g.lastAt || new Date(s.created_at).getTime() > new Date(g.lastAt).getTime()) {
+          g.lastAt = s.created_at;
+        }
       }
-      const avg: Record<string, number> = {};
-      for (const [c, arr] of Object.entries(byCompany)) {
-        avg[c.toLowerCase()] = Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+      // Sessions are ordered desc; weighted average uses last 5 with most recent = highest weight
+      const weights = [0.1, 0.15, 0.2, 0.25, 0.3]; // index 0 = oldest of last 5, index 4 = most recent
+      const stats: Record<string, { score: number | null; count: number; lastAt: string | null }> = {};
+      const avgMap: Record<string, number> = {};
+      for (const [k, g] of Object.entries(grouped)) {
+        const lastFiveDescFirst = g.scores.slice(0, 5); // most recent first
+        const lastFiveOldestFirst = lastFiveDescFirst.slice().reverse();
+        let score: number | null = null;
+        if (lastFiveOldestFirst.length >= 3) {
+          // Use only the available count, normalize the weights to match
+          const used = lastFiveOldestFirst.slice(-Math.min(5, lastFiveOldestFirst.length));
+          // Align weights to the right (most recent gets 0.3)
+          const w = weights.slice(-used.length);
+          const wSum = w.reduce((a, b) => a + b, 0);
+          const weighted = used.reduce((acc, v, i) => acc + v * w[i], 0) / wSum;
+          score = Math.round(weighted);
+          avgMap[k] = score;
+        }
+        stats[k] = { score, count: g.scores.length, lastAt: g.lastAt };
       }
-      setScoresByCompany(avg);
+      setScoresByCompany(avgMap);
+      setCompanyStats(stats);
     }
 
     const { count } = await supabase
@@ -93,6 +114,45 @@ function Dashboard() {
     () => interviews.filter((i) => i.status === "active"),
     [interviews],
   );
+
+  // Build the union of companies: from interviews + from sessions
+  const companyCards = useMemo(() => {
+    const map = new Map<string, { name: string; interview?: Interview }>();
+    for (const iv of activeInterviews) {
+      map.set(iv.company.toLowerCase(), { name: iv.company, interview: iv });
+    }
+    for (const k of Object.keys(companyStats)) {
+      if (k === "__general__") {
+        if (!map.has("__general__")) map.set("__general__", { name: "General" });
+      } else if (!map.has(k)) {
+        // Recover original casing from any session — use the first session's company by checking interview list, else title-case the key
+        map.set(k, { name: k.charAt(0).toUpperCase() + k.slice(1) });
+      }
+    }
+    return Array.from(map.entries()).map(([key, v]) => ({ key, ...v }));
+  }, [activeInterviews, companyStats]);
+
+  const mostUrgentCompany = useMemo(() => {
+    const withDates = companyCards
+      .filter((c) => c.interview?.interview_date)
+      .map((c) => ({ name: c.name, days: daysUntil(c.interview!.interview_date) }));
+    if (!withDates.length) return null;
+    withDates.sort((a, b) => a.days - b.days);
+    return withDates[0].name;
+  }, [companyCards]);
+
+  const practiceUrl = (companyName?: string) => {
+    if (!companyName) return "/practice";
+    return `/practice?company=${encodeURIComponent(companyName)}`;
+  };
+
+  const lastPracticedLabel = (iso: string | null): string => {
+    if (!iso) return "never";
+    const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+    if (days <= 0) return "today";
+    if (days === 1) return "1 day ago";
+    return `${days} days ago`;
+  };
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -359,17 +419,114 @@ function Dashboard() {
           )}
         </div>
 
-        {/* Readiness card */}
+        {/* Your interviews — per-company readiness */}
+        {companyCards.length === 0 ? (
+          <div style={{ ...cardStyle, backgroundColor: "#EEEDFE", textAlign: "center" }}>
+            <div style={{ fontSize: "14px", fontWeight: 500, color: "#1a1a1a", marginBottom: "8px" }}>
+              Add your first interview to track readiness →
+            </div>
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              style={{
+                backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                borderRadius: "8px", padding: "8px 16px", fontSize: "13px", fontWeight: 500,
+                cursor: "pointer", fontFamily: "inherit", marginTop: "4px",
+              }}
+            >
+              Add interview
+            </button>
+          </div>
+        ) : (
+          <div style={{ marginBottom: "16px" }}>
+            <div style={{ fontSize: "14px", fontWeight: 500, color: "#1a1a1a", marginBottom: "12px" }}>
+              Your interviews
+            </div>
+            {companyCards.map((c) => {
+              const stats = companyStats[c.key] ?? { score: null, count: 0, lastAt: null };
+              const palette = companyPalette(c.name);
+              const days = c.interview ? daysUntil(c.interview.interview_date) : null;
+              const daysBadge = renderDaysBadge(days);
+              return (
+                <div
+                  key={c.key}
+                  style={{
+                    backgroundColor: "#ffffff", border: "0.5px solid #e5e5e5",
+                    borderRadius: "12px", padding: "14px 16px", marginBottom: "10px",
+                  }}
+                >
+                  {/* Top row */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <div
+                      style={{
+                        width: "28px", height: "28px", borderRadius: "6px",
+                        backgroundColor: palette.bg, color: palette.fg,
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        fontSize: "12px", fontWeight: 600, flexShrink: 0,
+                      }}
+                    >
+                      {companyInitials(c.name)}
+                    </div>
+                    <div style={{ fontSize: "13px", fontWeight: 500, color: "#1a1a1a", flex: 1 }}>
+                      {c.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "11px", padding: "3px 8px", borderRadius: "10px",
+                        backgroundColor: daysBadge.bg, color: daysBadge.fg,
+                      }}
+                    >
+                      {daysBadge.label}
+                    </div>
+                  </div>
+
+                  {/* Score row */}
+                  <div style={{ marginTop: "8px" }}>
+                    {stats.score === null ? (
+                      <div style={{ fontSize: "12px", color: "#888" }}>
+                        Complete 3 sessions to unlock your score
+                      </div>
+                    ) : (
+                      <>
+                        <div style={{ display: "flex", alignItems: "baseline", gap: "2px" }}>
+                          <div style={{ fontSize: "24px", fontWeight: 500, color: "#534AB7", lineHeight: 1 }}>
+                            {stats.score}
+                          </div>
+                          <div style={{ fontSize: "14px", color: "#888" }}>/100</div>
+                        </div>
+                        <div style={{ width: "100%", height: "5px", backgroundColor: "#e5e5e5", borderRadius: "3px", overflow: "hidden", marginTop: "8px" }}>
+                          <div style={{ width: `${stats.score}%`, height: "100%", backgroundColor: palette.fg }} />
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#888", marginTop: "6px" }}>
+                          {stats.count} {stats.count === 1 ? "session" : "sessions"} · last practiced {lastPracticedLabel(stats.lastAt)}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Action row */}
+                  <div style={{ marginTop: "10px", borderTop: "0.5px solid #e5e5e5", paddingTop: "10px" }}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(practiceUrl(c.name === "General" ? undefined : c.name))}
+                      style={{
+                        background: "none", border: "none", color: "#534AB7",
+                        fontSize: "12px", cursor: "pointer", fontFamily: "inherit", padding: 0,
+                      }}
+                    >
+                      Practice for {c.name} →
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Global stats card */}
         <div style={cardStyle}>
-          <div style={{ fontSize: "13px", color: "#666" }}>Latest readiness score</div>
-          <div style={{ fontSize: "32px", fontWeight: 500, color: "#534AB7", marginTop: "4px", marginBottom: "12px" }}>
-            {overallScore} / 100
-          </div>
-          <div style={{ width: "100%", height: "6px", backgroundColor: "#e5e5e5", borderRadius: "3px", overflow: "hidden" }}>
-            <div style={{ width: `${overallScore}%`, height: "100%", backgroundColor: "#534AB7" }} />
-          </div>
-          <div style={{ fontSize: "13px", color: "#666", marginTop: "10px" }}>
-            Sessions this week: {sessionsThisWeek}
+          <div style={{ fontSize: "13px", color: "#666" }}>
+            Sessions this week: <span style={{ color: "#1a1a1a", fontWeight: 500 }}>{sessionsThisWeek}</span>
           </div>
           {customQuestionCount > 0 && (
             <div style={{ fontSize: "13px", color: "#666", marginTop: "4px" }}>
@@ -379,12 +536,20 @@ function Dashboard() {
         </div>
 
         {/* CTAs */}
-        <Link to="/practice" style={primaryCta}>
+        <button
+          type="button"
+          onClick={() => navigate(practiceUrl(mostUrgentCompany ?? undefined))}
+          style={{ ...primaryCta, border: "none", cursor: "pointer", fontFamily: "inherit" }}
+        >
           Practice now →
-        </Link>
-        <Link to="/history" style={secondaryCta}>
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("/history")}
+          style={{ ...secondaryCta, cursor: "pointer", fontFamily: "inherit" }}
+        >
           Review past sessions
-        </Link>
+        </button>
       </div>
 
       <AddInterviewModal open={modalOpen} onClose={() => setModalOpen(false)} onAdd={handleAdd} />
