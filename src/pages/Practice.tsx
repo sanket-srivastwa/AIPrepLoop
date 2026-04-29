@@ -103,16 +103,17 @@ function Practice() {
 
   // Clarification phase state
   const [phase, setPhase] = useState<InterviewPhase>("clarification");
-  const [clarifyHistory, setClarifyHistory] = useState<ClarifyMsg[]>([]);
-  const [clarifyInput, setClarifyInput] = useState("");
-  const [clarifyLoading, setClarifyLoading] = useState(false);
-  const [clarifyError, setClarifyError] = useState<string | null>(null);
+  const [chat, setChat] = useState<ChatMsg[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   const resetClarification = useCallback(() => {
     setPhase("clarification");
-    setClarifyHistory([]);
-    setClarifyInput("");
-    setClarifyError(null);
+    setChat([]);
+    setChatInput("");
+    setChatError(null);
+    setAnswer("");
   }, []);
 
   const speech = useSpeechRecognition({
