@@ -219,6 +219,22 @@ function Practice() {
     [filter],
   );
 
+  const normalizeCategory = (raw: string | null | undefined): string => {
+    if (!raw || !raw.trim()) return "General";
+    return raw
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(" ");
+  };
+
+  const filteredCustomQuestions = useMemo(() => {
+    if (filter === "All") return customQuestions;
+    return customQuestions.filter(
+      (cq) => normalizeCategory(cq.question_type) === filter,
+    );
+  }, [customQuestions, filter]);
+
   const handleNext = () => {
     const cur = question.source === "bank"
       ? filteredQuestions.find((q) => String(q.id) === question.id)
@@ -467,8 +483,7 @@ function Practice() {
           })}
         </div>
 
-        {tab === "bank" && (
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             {filterButtons.map((f) => {
               const active = filter === f;
               return (
@@ -484,8 +499,7 @@ function Practice() {
                 </button>
               );
             })}
-          </div>
-        )}
+        </div>
 
         {/* Tabs: Question bank | My questions */}
         <div
