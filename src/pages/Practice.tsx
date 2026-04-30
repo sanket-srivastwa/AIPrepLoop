@@ -86,8 +86,6 @@ function Practice() {
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [answerMode, setAnswerMode] = useState<AnswerMode>("type");
-  const [browserOk, setBrowserOk] = useState(true);
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [company, setCompany] = useState<string>("");
   const [tab, setTab] = useState<Tab>("bank");
@@ -110,16 +108,8 @@ function Practice() {
   }, []);
 
   const speech = useSpeechRecognition({
-    onTranscript: (text) => setAnswer(text),
+    onTranscript: (text) => setChatInput(text),
   });
-
-  useEffect(() => {
-    setBrowserOk(isChromeOrEdge());
-    try {
-      const saved = localStorage.getItem(ANSWER_MODE_KEY);
-      if (saved === "type" || saved === "speak") setAnswerMode(saved);
-    } catch {}
-  }, []);
 
   useEffect(() => {
     if (!user) return;
