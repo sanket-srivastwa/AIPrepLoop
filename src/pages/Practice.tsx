@@ -137,15 +137,9 @@ function Practice() {
     })();
   }, [user, companyParam]);
 
-  const handleModeChange = (mode: AnswerMode) => {
-    setAnswerMode(mode);
-    try { localStorage.setItem(ANSWER_MODE_KEY, mode); } catch {}
-    if (mode === "type" && speech.listening) speech.stop();
-  };
-
   const handleToggleRecording = () => {
     if (speech.listening) speech.stop();
-    else void speech.start(answer);
+    else void speech.start(chatInput);
   };
 
   useEffect(() => {
@@ -445,25 +439,6 @@ function Practice() {
             </select>
           </div>
         )}
-
-        <div style={{ display: "inline-flex", padding: "3px", border: "1px solid #e5e5e5", borderRadius: "10px", marginBottom: "16px", backgroundColor: "#fafafa" }}>
-          {(["type", "speak"] as AnswerMode[]).map((mode) => {
-            const active = answerMode === mode;
-            return (
-              <button key={mode} type="button" onClick={() => handleModeChange(mode)} disabled={loading}
-                style={{
-                  padding: "6px 14px", fontSize: "13px", fontWeight: 500, borderRadius: "8px",
-                  border: "none", cursor: loading ? "not-allowed" : "pointer",
-                  backgroundColor: active ? "#ffffff" : "transparent",
-                  color: active ? "#534AB7" : "#666",
-                  boxShadow: active ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
-                  fontFamily: "inherit",
-                }}>
-                {mode === "type" ? "Type answer" : "Speak answer"}
-              </button>
-            );
-          })}
-        </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             {filterButtons.map((f) => {
