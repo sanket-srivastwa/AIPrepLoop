@@ -87,6 +87,48 @@ Deno.serve(async (req) => {
     const { mode, question_type, question_text, user_answer, company, clarification_history } = body ?? {};
     const isClarify = mode === "clarify";
 
+    // ---- Input validation (length, allowlist, array bounds) ----
+    const ALLOWED_QUESTION_TYPES = ["product_sense", "metrics", "design", "estimation", "behavioural"] as const;
+    const MAX_QUESTION_TEXT = 2000;
+    const MAX_USER_ANSWER = 5000;
+    const MAX_COMPANY = 100;
+    const MAX_HISTORY_ITEMS = 20;
+    const MAX_HISTORY_TEXT = 2000;
+    const ALLOWED_HISTORY_ROLES = new Set(["interviewer", "candidate"]);
+
+    const badRequest = (message: string) =>
+      new Response(JSON.stringify({ error: message }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+
+    if (typeof question_text !== "string" || question_text.trim().length === 0) {
+      return badRequest("Invalid question_text");
+    }
+    if (question_text.length > MAX_QUESTION_TEXT) {
+      return badRequest(`question_text exceeds ${MAX_QUESTION_TEXT} characters`);
+    }
+    if (company !== undefined && company !== null) {
+      if (typeof company !== "string") return badRequest("Invalid company");
+      if (company.length > MAX_COMPANY) return badRequest(`company exceeds ${MAX_COMPANY} characters`);
+    }
+    if (clarification_history !== undefined && clarification_history !== null) {
+      if (!Array.isArray(clarification_history)) return badRequest("Invalid clarification_history");
+      if (clarification_history.length > MAX_HISTORY_ITEMS) {
+        return badRequest(`clarification_history exceeds ${MAX_HISTORY_ITEMS} items`);
+      }
+      for (const item of clarification_history) {
+        if (!item || typeof item !== "object") return badRequest("Invalid clarification_history item");
+        const { role, text } = item as { role?: unknown; text?: unknown };
+        if (typeof role !== "string" || !ALLOWED_HISTORY_ROLES.has(role)) {
+          return badRequest("Invalid clarification_history role");
+        }
+        if (typeof text !== "string" || text.length > MAX_HISTORY_TEXT) {
+          return badRequest(`clarification_history text exceeds ${MAX_HISTORY_TEXT} characters`);
+        }
+      }
+    }
+
     if (isClarify) {
       if (!question_text || !Array.isArray(clarification_history) || clarification_history.length === 0) {
         return new Response(JSON.stringify({ error: "Missing fields" }), {
@@ -99,6 +141,18 @@ Deno.serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (!isClarify) {
+      if (typeof question_type !== "string" || !ALLOWED_QUESTION_TYPES.includes(question_type as any)) {
+        return badRequest("Invalid question_type");
+      }
+      if (typeof user_answer !== "string" || user_answer.trim().length === 0) {
+        return badRequest("Invalid user_answer");
+      }
+      if (user_answer.length > MAX_USER_ANSWER) {
+        return badRequest(`user_answer exceeds ${MAX_USER_ANSWER} characters`);
+      }
     }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
