@@ -255,6 +255,7 @@ function Practice() {
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
+    if (tab === "mine") return;
     const pool = f === "All" ? questions : questions.filter((q) => q.category === f);
     if (question.source !== "bank" || !pool.find((q) => String(q.id) === question.id)) {
       setQuestion(bankToActive(pickRandom(pool)));
