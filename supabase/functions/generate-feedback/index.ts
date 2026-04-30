@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     const MAX_COMPANY = 100;
     const MAX_HISTORY_ITEMS = 20;
     const MAX_HISTORY_TEXT = 2000;
-    const ALLOWED_HISTORY_ROLES = new Set(["interviewer", "candidate"]);
+    const ALLOWED_HISTORY_ROLES = new Set(["interviewer", "candidate", "user"]);
 
     const badRequest = (message: string) =>
       new Response(JSON.stringify({ error: message }), {
