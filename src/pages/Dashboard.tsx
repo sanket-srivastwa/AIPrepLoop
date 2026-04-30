@@ -121,13 +121,12 @@ function Dashboard() {
     for (const iv of activeInterviews) {
       map.set(iv.company.toLowerCase(), { name: iv.company, interview: iv });
     }
-    for (const k of Object.keys(companyStats)) {
-      if (k === "__general__") {
-        if (!map.has("__general__")) map.set("__general__", { name: "General" });
-      } else if (!map.has(k)) {
-        // Recover original casing from any session — use the first session's company by checking interview list, else title-case the key
-        map.set(k, { name: k.charAt(0).toUpperCase() + k.slice(1) });
-      }
+    // Only show "General" (sessions without a company) bucket from session stats.
+    // Do NOT surface companies that exist only in sessions but not in active interviews —
+    // when a user removes a company from their targets, its sessions stay in the DB but
+    // the readiness card is hidden until the company is re-added.
+    if (companyStats["__general__"] && !map.has("__general__")) {
+      map.set("__general__", { name: "General" });
     }
     return Array.from(map.entries()).map(([key, v]) => ({ key, ...v }));
   }, [activeInterviews, companyStats]);
