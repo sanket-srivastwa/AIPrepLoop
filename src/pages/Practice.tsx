@@ -640,6 +640,9 @@ function Practice() {
           error={chatError || error}
           onStartAnswer={handleStartAnswer}
           showStartAnswer={phase === "clarification" && userClarifyCount >= 1}
+          micListening={speech.listening}
+          micSupported={speech.supported}
+          onToggleMic={handleToggleRecording}
         />
       </div>
       <AddCustomQuestionModal
@@ -662,11 +665,15 @@ interface UnifiedChatProps {
   error: string | null;
   onStartAnswer: () => void;
   showStartAnswer: boolean;
+  micListening: boolean;
+  micSupported: boolean;
+  onToggleMic: () => void;
 }
 
 function UnifiedChat({
   phase, chat, input, onInputChange, onSend,
   loading, submitting, error, onStartAnswer, showStartAnswer,
+  micListening, micSupported, onToggleMic,
 }: UnifiedChatProps) {
   const isAnswering = phase === "answering";
   const disabled = loading || submitting;
