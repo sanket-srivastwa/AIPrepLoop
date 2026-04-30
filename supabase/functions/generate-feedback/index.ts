@@ -145,9 +145,26 @@ Deno.serve(async (req) => {
     }
 
     if (!isClarify) {
-      if (typeof question_type !== "string" || !ALLOWED_QUESTION_TYPES.includes(question_type as any)) {
+      if (typeof question_type !== "string") {
         return badRequest("Invalid question_type");
       }
+      const normalizedType = question_type.trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const TYPE_ALIASES: Record<string, typeof ALLOWED_QUESTION_TYPES[number]> = {
+        product_sense: "product_sense",
+        metrics: "metrics",
+        execution: "metrics",
+        strategy: "product_sense",
+        design: "design",
+        estimation: "estimation",
+        behavioural: "behavioural",
+        behavioral: "behavioural",
+        general: "product_sense",
+      };
+      const mapped = TYPE_ALIASES[normalizedType];
+      if (!mapped) {
+        return badRequest("Invalid question_type");
+      }
+      (body as any).question_type = mapped;
       if (typeof user_answer !== "string" || user_answer.trim().length === 0) {
         return badRequest("Invalid user_answer");
       }
