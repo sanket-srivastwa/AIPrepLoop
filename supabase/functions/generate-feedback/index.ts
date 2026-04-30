@@ -85,7 +85,8 @@ Deno.serve(async (req) => {
     const userId = claimsData.claims.sub as string;
 
     const body = await req.json();
-    const { mode, question_type, question_text, user_answer, company, clarification_history } = body ?? {};
+    const { mode, question_text, user_answer, company, clarification_history } = body ?? {};
+    let question_type = body?.question_type;
     const isClarify = mode === "clarify";
 
     // ---- Input validation (length, allowlist, array bounds) ----
@@ -164,7 +165,7 @@ Deno.serve(async (req) => {
       if (!mapped) {
         return badRequest("Invalid question_type");
       }
-      (body as any).question_type = mapped;
+      question_type = mapped;
       if (typeof user_answer !== "string" || user_answer.trim().length === 0) {
         return badRequest("Invalid user_answer");
       }
