@@ -762,29 +762,61 @@ function UnifiedChat({
       )}
 
       <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
-        <textarea
-          value={input}
-          onChange={(e) => onInputChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !isAnswering) {
-              e.preventDefault();
-              onSend();
-            }
-          }}
-          disabled={disabled}
-          placeholder={placeholder}
-          rows={isAnswering ? 6 : 1}
-          style={{
-            flex: 1,
-            minHeight: isAnswering ? "140px" : "44px",
-            maxHeight: isAnswering ? "400px" : "120px",
-            border: "1px solid #e5e5e5", borderRadius: "10px",
-            padding: "10px 12px", fontSize: "14px", lineHeight: 1.6,
-            fontFamily: "inherit", resize: "vertical", outline: "none",
-            boxSizing: "border-box", color: "#1a1a1a",
-            transition: "min-height 0.3s ease",
-          }}
-        />
+        <div style={{ flex: 1, position: "relative" }}>
+          <textarea
+            value={input}
+            onChange={(e) => onInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !isAnswering) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            disabled={disabled}
+            placeholder={micListening ? "Listening…" : placeholder}
+            rows={isAnswering ? 6 : 1}
+            style={{
+              width: "100%",
+              minHeight: isAnswering ? "140px" : "44px",
+              maxHeight: isAnswering ? "400px" : "120px",
+              border: `1px solid ${micListening ? "#ef4444" : "#e5e5e5"}`,
+              borderRadius: "10px",
+              padding: "10px 44px 10px 12px",
+              fontSize: "14px", lineHeight: 1.6,
+              fontFamily: "inherit", resize: "vertical", outline: "none",
+              boxSizing: "border-box", color: "#1a1a1a",
+              transition: "min-height 0.3s ease, border-color 0.2s ease",
+            }}
+          />
+          {micSupported && (
+            <button
+              type="button"
+              onClick={onToggleMic}
+              disabled={disabled}
+              aria-label={micListening ? "Stop recording" : "Start voice input"}
+              title={micListening ? "Stop recording" : "Start voice input"}
+              style={{
+                position: "absolute",
+                right: "8px",
+                bottom: "8px",
+                width: "32px",
+                height: "32px",
+                borderRadius: "50%",
+                border: "none",
+                cursor: disabled ? "not-allowed" : "pointer",
+                backgroundColor: micListening ? "#ef4444" : "#EEEDFE",
+                color: micListening ? "#ffffff" : "#534AB7",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                animation: micListening ? "pmcoach-pulse 1.2s ease-in-out infinite" : "none",
+                transition: "background-color 0.2s ease, color 0.2s ease",
+              }}
+            >
+              {micListening ? <Square size={14} fill="currentColor" /> : <Mic size={16} />}
+            </button>
+          )}
+        </div>
         {!isAnswering && (
           <button
             type="button"
