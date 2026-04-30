@@ -235,7 +235,7 @@ function History() {
         </div>
 
         {/* Section 1 — Company tabs */}
-        {!loading && sessions.length > 0 && (
+        {!loading && visibleSessions.length > 0 && (
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "16px" }}>
             {[{ key: ALL, name: "All" }, ...companyTabs].map((t) => {
               const active = activeTab === t.key;
@@ -265,7 +265,7 @@ function History() {
 
         {loading ? (
           <div style={{ color: "#666", fontSize: "14px", padding: "20px 0" }}>Loading…</div>
-        ) : sessions.length === 0 ? (
+        ) : visibleSessions.length === 0 ? (
           <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "16px", textAlign: "center" }}>
             <div style={{ fontSize: "14px", color: "#1a1a1a", marginBottom: "8px" }}>No sessions yet</div>
             <div style={{ fontSize: "13px", color: "#666", marginBottom: "16px" }}>
