@@ -10,20 +10,11 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { parseInterviews, type Interview } from "@/lib/interviews";
 import { AddCustomQuestionModal } from "@/components/AddCustomQuestionModal";
 
-type AnswerMode = "type" | "speak";
-const ANSWER_MODE_KEY = "pmcoach.answerMode";
-
 type InterviewPhase = "clarification" | "answering" | "feedback";
 type ChatPhaseTag = "clarification" | "answer";
 type ChatMsg = { role: "user" | "interviewer"; text: string; phase: ChatPhaseTag };
 
 const READY_REGEX = /\b(i['’]?m ready|ready to answer|let me (start|begin)|i['’]?ll (start|begin)|start my answer|begin my answer|i['’]?m going to (start|begin)|here['’]?s my answer)\b/i;
-
-function isChromeOrEdge(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  return /Chrome|Edg/.test(ua) && !/Firefox|FxiOS/.test(ua);
-}
 
 type Filter = "All" | QuestionCategory;
 type Tab = "bank" | "mine";
