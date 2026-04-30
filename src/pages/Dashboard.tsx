@@ -559,9 +559,14 @@ function Dashboard() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {(() => {
+                const iv = interviews.find((x) => x.id === confirmRemoveId);
+                return `Remove ${iv?.company ?? "this company"} from your targets?`;
+              })()}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove your interview countdown.
+              Your practice history will be hidden but not deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
