@@ -219,6 +219,22 @@ function Practice() {
     [filter],
   );
 
+  const normalizeCategory = (raw: string | null | undefined): string => {
+    if (!raw || !raw.trim()) return "General";
+    return raw
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(" ");
+  };
+
+  const filteredCustomQuestions = useMemo(() => {
+    if (filter === "All") return customQuestions;
+    return customQuestions.filter(
+      (cq) => normalizeCategory(cq.question_type) === filter,
+    );
+  }, [customQuestions, filter]);
+
   const handleNext = () => {
     const cur = question.source === "bank"
       ? filteredQuestions.find((q) => String(q.id) === question.id)
@@ -239,6 +255,7 @@ function Practice() {
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
+    if (tab === "mine") return;
     const pool = f === "All" ? questions : questions.filter((q) => q.category === f);
     if (question.source !== "bank" || !pool.find((q) => String(q.id) === question.id)) {
       setQuestion(bankToActive(pickRandom(pool)));
@@ -467,8 +484,7 @@ function Practice() {
           })}
         </div>
 
-        {tab === "bank" && (
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             {filterButtons.map((f) => {
               const active = filter === f;
               return (
@@ -484,8 +500,7 @@ function Practice() {
                 </button>
               );
             })}
-          </div>
-        )}
+        </div>
 
         {/* Tabs: Question bank | My questions */}
         <div
@@ -550,7 +565,7 @@ function Practice() {
               }}
             >
               <div style={{ fontSize: "13px", color: "#666" }}>
-                {customQuestions.length} {customQuestions.length === 1 ? "question" : "questions"}
+                {filteredCustomQuestions.length} {filteredCustomQuestions.length === 1 ? "question" : "questions"}
               </div>
               <button
                 type="button"
@@ -592,18 +607,20 @@ function Practice() {
               </div>
             )}
 
-            {customQuestions.length === 0 ? (
+            {filteredCustomQuestions.length === 0 ? (
               <div
                 style={{
                   border: "1px dashed #e5e5e5", borderRadius: "12px",
                   padding: "24px", textAlign: "center", color: "#666", fontSize: "14px",
                 }}
               >
-                You haven't added any custom questions yet.
+                {customQuestions.length === 0
+                  ? "You haven't added any custom questions yet."
+                  : `No custom questions in ${filter}.`}
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {customQuestions.map((cq) => (
+                {filteredCustomQuestions.map((cq) => (
                   <div
                     key={cq.id}
                     style={{
@@ -612,7 +629,15 @@ function Practice() {
                     }}
                   >
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                      <span style={badgeStyle}>{cq.question_type}</span>
+                      <span
+                        style={
+                          normalizeCategory(cq.question_type) === "General"
+                            ? neutralBadgeStyle
+                            : badgeStyle
+                        }
+                      >
+                        {normalizeCategory(cq.question_type)}
+                      </span>
                       {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
                       {cq.is_public && (
                         <span style={{ ...companyTagStyle, backgroundColor: "#f3f4f6", color: "#666" }}>
@@ -867,5 +892,10 @@ const customBadgeStyle: React.CSSProperties = {
 
 const companyTagStyle: React.CSSProperties = {
   backgroundColor: "#f3f4f6", color: "#1a1a1a", fontSize: "12px",
+  padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
+};
+
+const neutralBadgeStyle: React.CSSProperties = {
+  backgroundColor: "#f3f4f6", color: "#666", fontSize: "12px",
   padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
 };
