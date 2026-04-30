@@ -894,3 +894,8 @@ const companyTagStyle: React.CSSProperties = {
   backgroundColor: "#f3f4f6", color: "#1a1a1a", fontSize: "12px",
   padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
 };
+
+const neutralBadgeStyle: React.CSSProperties = {
+  backgroundColor: "#f3f4f6", color: "#666", fontSize: "12px",
+  padding: "3px 10px", borderRadius: "20px", fontWeight: 500,
+};
