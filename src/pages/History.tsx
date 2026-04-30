@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { HomeButton } from "@/components/HomeButton";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
+import { parseInterviews } from "@/lib/interviews";
 
 type Dimensions = {
   structure?: { score: number };
@@ -82,37 +83,70 @@ function History() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>(ALL);
+  const [activeCompanyKeys, setActiveCompanyKeys] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
-        .from("sessions")
-        .select("id, question_type, question_text, overall_score, created_at, company, full_feedback_json")
-        .order("created_at", { ascending: false })
-        .limit(100);
+      const [{ data: sessData }, { data: { user } }] = await Promise.all([
+        supabase
+          .from("sessions")
+          .select("id, question_type, question_text, overall_score, created_at, company, full_feedback_json")
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase.auth.getUser(),
+      ]);
+      let activeKeys: Set<string> | null = null;
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("interviews")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const ivs = parseInterviews(profile?.interviews).filter((i) => i.status === "active");
+        activeKeys = new Set(ivs.map((i) => i.company.trim().toLowerCase()));
+      }
       if (cancelled) return;
-      if (data) setSessions(data as unknown as SessionRow[]);
+      if (sessData) setSessions(sessData as unknown as SessionRow[]);
+      setActiveCompanyKeys(activeKeys);
       setLoading(false);
     })();
     return () => { cancelled = true; };
   }, []);
 
+  // Sessions whose company is still an active target (or have no company at all).
+  // When a user removes a company from their targets, its sessions are hidden everywhere
+  // but kept in the DB — re-adding the company brings them back.
+  const visibleSessions = useMemo(() => {
+    if (!activeCompanyKeys) return sessions;
+    return sessions.filter((s) => {
+      const k = companyKey(s.company);
+      if (k === GENERAL) return true;
+      return activeCompanyKeys.has(k);
+    });
+  }, [sessions, activeCompanyKeys]);
+
   // Tabs: All + each unique company present in sessions
   const companyTabs = useMemo(() => {
     const seen = new Map<string, string>(); // key -> display name
-    for (const s of sessions) {
+    for (const s of visibleSessions) {
       const k = companyKey(s.company);
       if (!seen.has(k)) seen.set(k, companyDisplay(s.company));
     }
     return Array.from(seen.entries()).map(([key, name]) => ({ key, name }));
-  }, [sessions]);
+  }, [visibleSessions]);
+
+  // If the active tab is no longer in the list (e.g. company was just removed), reset to All.
+  useEffect(() => {
+    if (activeTab === ALL) return;
+    if (!companyTabs.some((t) => t.key === activeTab)) setActiveTab(ALL);
+  }, [companyTabs, activeTab]);
 
   // Filtered sessions for the active tab (most recent first, original order)
   const filteredSessions = useMemo(() => {
-    if (activeTab === ALL) return sessions;
-    return sessions.filter((s) => companyKey(s.company) === activeTab);
-  }, [sessions, activeTab]);
+    if (activeTab === ALL) return visibleSessions;
+    return visibleSessions.filter((s) => companyKey(s.company) === activeTab);
+  }, [visibleSessions, activeTab]);
 
   // Stats for the selected scope
   const stats = useMemo(() => {
@@ -152,7 +186,7 @@ function History() {
   const trendByCompany = useMemo(() => {
     const map = new Map<string, { name: string; scores: number[] }>();
     // sessions are most-recent-first; reverse for chronological
-    const chrono = [...sessions].reverse();
+    const chrono = [...visibleSessions].reverse();
     for (const s of chrono) {
       const k = companyKey(s.company);
       if (!map.has(k)) map.set(k, { name: companyDisplay(s.company), scores: [] });
@@ -161,7 +195,7 @@ function History() {
     // keep last 10 of each
     for (const v of map.values()) v.scores = v.scores.slice(-10);
     return map;
-  }, [sessions]);
+  }, [visibleSessions]);
 
   const singleCompanyTrend = useMemo(() => {
     if (activeTab === ALL) return null;
@@ -201,7 +235,7 @@ function History() {
         </div>
 
         {/* Section 1 — Company tabs */}
-        {!loading && sessions.length > 0 && (
+        {!loading && visibleSessions.length > 0 && (
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "16px" }}>
             {[{ key: ALL, name: "All" }, ...companyTabs].map((t) => {
               const active = activeTab === t.key;
@@ -231,7 +265,7 @@ function History() {
 
         {loading ? (
           <div style={{ color: "#666", fontSize: "14px", padding: "20px 0" }}>Loading…</div>
-        ) : sessions.length === 0 ? (
+        ) : visibleSessions.length === 0 ? (
           <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "16px", textAlign: "center" }}>
             <div style={{ fontSize: "14px", color: "#1a1a1a", marginBottom: "8px" }}>No sessions yet</div>
             <div style={{ fontSize: "13px", color: "#666", marginBottom: "16px" }}>
