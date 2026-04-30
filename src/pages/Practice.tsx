@@ -565,7 +565,7 @@ function Practice() {
               }}
             >
               <div style={{ fontSize: "13px", color: "#666" }}>
-                {customQuestions.length} {customQuestions.length === 1 ? "question" : "questions"}
+                {filteredCustomQuestions.length} {filteredCustomQuestions.length === 1 ? "question" : "questions"}
               </div>
               <button
                 type="button"
@@ -607,18 +607,20 @@ function Practice() {
               </div>
             )}
 
-            {customQuestions.length === 0 ? (
+            {filteredCustomQuestions.length === 0 ? (
               <div
                 style={{
                   border: "1px dashed #e5e5e5", borderRadius: "12px",
                   padding: "24px", textAlign: "center", color: "#666", fontSize: "14px",
                 }}
               >
-                You haven't added any custom questions yet.
+                {customQuestions.length === 0
+                  ? "You haven't added any custom questions yet."
+                  : `No custom questions in ${filter}.`}
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {customQuestions.map((cq) => (
+                {filteredCustomQuestions.map((cq) => (
                   <div
                     key={cq.id}
                     style={{
@@ -627,7 +629,15 @@ function Practice() {
                     }}
                   >
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                      <span style={badgeStyle}>{cq.question_type}</span>
+                      <span
+                        style={
+                          normalizeCategory(cq.question_type) === "General"
+                            ? neutralBadgeStyle
+                            : badgeStyle
+                        }
+                      >
+                        {normalizeCategory(cq.question_type)}
+                      </span>
                       {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
                       {cq.is_public && (
                         <span style={{ ...companyTagStyle, backgroundColor: "#f3f4f6", color: "#666" }}>
