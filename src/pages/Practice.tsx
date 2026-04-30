@@ -10,20 +10,11 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { parseInterviews, type Interview } from "@/lib/interviews";
 import { AddCustomQuestionModal } from "@/components/AddCustomQuestionModal";
 
-type AnswerMode = "type" | "speak";
-const ANSWER_MODE_KEY = "pmcoach.answerMode";
-
 type InterviewPhase = "clarification" | "answering" | "feedback";
 type ChatPhaseTag = "clarification" | "answer";
 type ChatMsg = { role: "user" | "interviewer"; text: string; phase: ChatPhaseTag };
 
 const READY_REGEX = /\b(i['’]?m ready|ready to answer|let me (start|begin)|i['’]?ll (start|begin)|start my answer|begin my answer|i['’]?m going to (start|begin)|here['’]?s my answer)\b/i;
-
-function isChromeOrEdge(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  return /Chrome|Edg/.test(ua) && !/Firefox|FxiOS/.test(ua);
-}
 
 type Filter = "All" | QuestionCategory;
 type Tab = "bank" | "mine";
@@ -95,8 +86,6 @@ function Practice() {
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [answerMode, setAnswerMode] = useState<AnswerMode>("type");
-  const [browserOk, setBrowserOk] = useState(true);
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [company, setCompany] = useState<string>("");
   const [tab, setTab] = useState<Tab>("bank");
@@ -119,16 +108,8 @@ function Practice() {
   }, []);
 
   const speech = useSpeechRecognition({
-    onTranscript: (text) => setAnswer(text),
+    onTranscript: (text) => setChatInput(text),
   });
-
-  useEffect(() => {
-    setBrowserOk(isChromeOrEdge());
-    try {
-      const saved = localStorage.getItem(ANSWER_MODE_KEY);
-      if (saved === "type" || saved === "speak") setAnswerMode(saved);
-    } catch {}
-  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -156,15 +137,9 @@ function Practice() {
     })();
   }, [user, companyParam]);
 
-  const handleModeChange = (mode: AnswerMode) => {
-    setAnswerMode(mode);
-    try { localStorage.setItem(ANSWER_MODE_KEY, mode); } catch {}
-    if (mode === "type" && speech.listening) speech.stop();
-  };
-
   const handleToggleRecording = () => {
     if (speech.listening) speech.stop();
-    else void speech.start(answer);
+    else void speech.start(chatInput);
   };
 
   useEffect(() => {
@@ -465,25 +440,6 @@ function Practice() {
           </div>
         )}
 
-        <div style={{ display: "inline-flex", padding: "3px", border: "1px solid #e5e5e5", borderRadius: "10px", marginBottom: "16px", backgroundColor: "#fafafa" }}>
-          {(["type", "speak"] as AnswerMode[]).map((mode) => {
-            const active = answerMode === mode;
-            return (
-              <button key={mode} type="button" onClick={() => handleModeChange(mode)} disabled={loading}
-                style={{
-                  padding: "6px 14px", fontSize: "13px", fontWeight: 500, borderRadius: "8px",
-                  border: "none", cursor: loading ? "not-allowed" : "pointer",
-                  backgroundColor: active ? "#ffffff" : "transparent",
-                  color: active ? "#534AB7" : "#666",
-                  boxShadow: active ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
-                  fontFamily: "inherit",
-                }}>
-                {mode === "type" ? "Type answer" : "Speak answer"}
-              </button>
-            );
-          })}
-        </div>
-
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             {filterButtons.map((f) => {
               const active = filter === f;
@@ -684,6 +640,9 @@ function Practice() {
           error={chatError || error}
           onStartAnswer={handleStartAnswer}
           showStartAnswer={phase === "clarification" && userClarifyCount >= 1}
+          micListening={speech.listening}
+          micSupported={speech.supported}
+          onToggleMic={handleToggleRecording}
         />
       </div>
       <AddCustomQuestionModal
@@ -706,11 +665,15 @@ interface UnifiedChatProps {
   error: string | null;
   onStartAnswer: () => void;
   showStartAnswer: boolean;
+  micListening: boolean;
+  micSupported: boolean;
+  onToggleMic: () => void;
 }
 
 function UnifiedChat({
   phase, chat, input, onInputChange, onSend,
   loading, submitting, error, onStartAnswer, showStartAnswer,
+  micListening, micSupported, onToggleMic,
 }: UnifiedChatProps) {
   const isAnswering = phase === "answering";
   const disabled = loading || submitting;
@@ -799,29 +762,61 @@ function UnifiedChat({
       )}
 
       <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
-        <textarea
-          value={input}
-          onChange={(e) => onInputChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !isAnswering) {
-              e.preventDefault();
-              onSend();
-            }
-          }}
-          disabled={disabled}
-          placeholder={placeholder}
-          rows={isAnswering ? 6 : 1}
-          style={{
-            flex: 1,
-            minHeight: isAnswering ? "140px" : "44px",
-            maxHeight: isAnswering ? "400px" : "120px",
-            border: "1px solid #e5e5e5", borderRadius: "10px",
-            padding: "10px 12px", fontSize: "14px", lineHeight: 1.6,
-            fontFamily: "inherit", resize: "vertical", outline: "none",
-            boxSizing: "border-box", color: "#1a1a1a",
-            transition: "min-height 0.3s ease",
-          }}
-        />
+        <div style={{ flex: 1, position: "relative" }}>
+          <textarea
+            value={input}
+            onChange={(e) => onInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !isAnswering) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            disabled={disabled}
+            placeholder={micListening ? "Listening…" : placeholder}
+            rows={isAnswering ? 6 : 1}
+            style={{
+              width: "100%",
+              minHeight: isAnswering ? "140px" : "44px",
+              maxHeight: isAnswering ? "400px" : "120px",
+              border: `1px solid ${micListening ? "#ef4444" : "#e5e5e5"}`,
+              borderRadius: "10px",
+              padding: "10px 44px 10px 12px",
+              fontSize: "14px", lineHeight: 1.6,
+              fontFamily: "inherit", resize: "vertical", outline: "none",
+              boxSizing: "border-box", color: "#1a1a1a",
+              transition: "min-height 0.3s ease, border-color 0.2s ease",
+            }}
+          />
+          {micSupported && (
+            <button
+              type="button"
+              onClick={onToggleMic}
+              disabled={disabled}
+              aria-label={micListening ? "Stop recording" : "Start voice input"}
+              title={micListening ? "Stop recording" : "Start voice input"}
+              style={{
+                position: "absolute",
+                right: "8px",
+                bottom: "8px",
+                width: "32px",
+                height: "32px",
+                borderRadius: "50%",
+                border: "none",
+                cursor: disabled ? "not-allowed" : "pointer",
+                backgroundColor: micListening ? "#ef4444" : "#EEEDFE",
+                color: micListening ? "#ffffff" : "#534AB7",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                animation: micListening ? "pmcoach-pulse 1.2s ease-in-out infinite" : "none",
+                transition: "background-color 0.2s ease, color 0.2s ease",
+              }}
+            >
+              {micListening ? <Square size={14} fill="currentColor" /> : <Mic size={16} />}
+            </button>
+          )}
+        </div>
         {!isAnswering && (
           <button
             type="button"
