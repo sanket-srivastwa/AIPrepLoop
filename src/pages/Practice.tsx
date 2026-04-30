@@ -173,6 +173,11 @@ function Practice() {
   // Load a custom question if cqid is in URL
   useEffect(() => {
     if (!cqid || !user) return;
+    // Avoid re-fetching/resetting if this custom question is already active.
+    // Without this guard, calling setSearchParams({cqid}) after handlePracticeCustom
+    // re-runs this effect, re-resets chat to [], and the greeting effect doesn't
+    // re-fire (question.id/phase unchanged) — leaving the UI stuck on "Loading interviewer…".
+    if (question.source === "custom" && question.id === cqid) return;
     (async () => {
       const { data } = await supabase
         .from("custom_questions")
@@ -187,7 +192,8 @@ function Practice() {
         resetClarification();
       }
     })();
-  }, [cqid, user, resetClarification]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cqid, user]);
 
   const filteredQuestions = useMemo(
     () => (filter === "All" ? questions : questions.filter((q) => q.category === filter)),
