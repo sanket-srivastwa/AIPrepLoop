@@ -91,6 +91,8 @@ function Practice() {
   const [tab, setTab] = useState<Tab>("bank");
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [prefillQuestion, setPrefillQuestion] = useState("");
 
   // Clarification phase state
   const [phase, setPhase] = useState<InterviewPhase>("clarification");
@@ -416,6 +418,44 @@ function Practice() {
 
   const filterButtons: Filter[] = ["All", ...categories];
 
+  const trimmedSearch = search.trim();
+  const isSearching = trimmedSearch.length > 0;
+  const searchLower = trimmedSearch.toLowerCase();
+
+  const searchBankResults = useMemo(
+    () =>
+      isSearching
+        ? questions.filter((q) => q.text.toLowerCase().includes(searchLower))
+        : [],
+    [isSearching, searchLower],
+  );
+
+  const searchCustomResults = useMemo(
+    () =>
+      isSearching
+        ? customQuestions.filter((cq) =>
+            cq.question_text.toLowerCase().includes(searchLower),
+          )
+        : [],
+    [isSearching, searchLower, customQuestions],
+  );
+
+  const totalSearchResults = searchBankResults.length + searchCustomResults.length;
+
+  const handlePracticeBank = (q: Question) => {
+    setQuestion(bankToActive(q));
+    setAnswer("");
+    setError(null);
+    setTab("bank");
+    setSearchParams({ qid: String(q.id) }, { replace: true });
+    resetClarification();
+  };
+
+  const openAddModalWithPrefill = (text: string) => {
+    setPrefillQuestion(text);
+    setAddModalOpen(true);
+  };
+
   return (
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="min-h-screen">
       <div className="mx-auto" style={{ maxWidth: "600px", padding: "24px" }}>
@@ -446,6 +486,23 @@ function Practice() {
           </div>
         )}
 
+        {/* Search bar */}
+        <div style={{ marginBottom: "12px" }}>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search questions..."
+            style={{
+              width: "100%", height: "42px", padding: "0 14px",
+              border: "1px solid #e5e5e5", borderRadius: "10px",
+              fontSize: "14px", fontFamily: "inherit", outline: "none",
+              backgroundColor: "#ffffff", color: "#1a1a1a", boxSizing: "border-box",
+            }}
+          />
+        </div>
+
+        {!isSearching && (
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             {filterButtons.map((f) => {
               const active = filter === f;
@@ -463,8 +520,10 @@ function Practice() {
               );
             })}
         </div>
+        )}
 
-        {/* Tabs: Question bank | My questions */}
+        {/* Tabs: Question bank | My questions (hidden while searching) */}
+        {!isSearching && (
         <div
           style={{
             display: "flex", gap: "20px", borderBottom: "1px solid #e5e5e5",
@@ -495,8 +554,102 @@ function Practice() {
             );
           })}
         </div>
+        )}
 
-        {tab === "bank" ? (
+        {isSearching ? (
+          <div style={{ marginBottom: "16px" }}>
+            {totalSearchResults === 0 ? (
+              <div
+                style={{
+                  border: "1px dashed #e5e5e5", borderRadius: "12px",
+                  padding: "24px", textAlign: "center",
+                }}
+              >
+                <div style={{ color: "#666", fontSize: "14px", marginBottom: "12px" }}>
+                  No questions found for "{trimmedSearch}".
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openAddModalWithPrefill(trimmedSearch)}
+                  style={{
+                    display: "inline-flex", alignItems: "center", gap: "6px",
+                    backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                    borderRadius: "8px", padding: "8px 14px",
+                    fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                  }}
+                >
+                  <Plus size={14} /> Add this as a custom question
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div style={{ fontSize: "13px", color: "#666" }}>
+                  {totalSearchResults} {totalSearchResults === 1 ? "result" : "results"}
+                </div>
+                {searchBankResults.map((q) => (
+                  <div
+                    key={`bank-${q.id}`}
+                    style={{
+                      backgroundColor: "#ffffff", border: "1px solid #e5e5e5",
+                      borderRadius: "12px", padding: "14px",
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={badgeStyle}>{q.category}</span>
+                    </div>
+                    <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "10px", marginBottom: "12px" }}>
+                      {q.text}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePracticeBank(q)}
+                      disabled={loading}
+                      style={{
+                        backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                        borderRadius: "8px", padding: "6px 14px",
+                        fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                      }}
+                    >
+                      Practice
+                    </button>
+                  </div>
+                ))}
+                {searchCustomResults.map((cq) => (
+                  <div
+                    key={`custom-${cq.id}`}
+                    style={{
+                      backgroundColor: "#ffffff", border: "1px solid #e5e5e5",
+                      borderRadius: "12px", padding: "14px",
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={normalizeCategory(cq.question_type) === "General" ? neutralBadgeStyle : badgeStyle}>
+                        {normalizeCategory(cq.question_type)}
+                      </span>
+                      <span style={customBadgeStyle}>Custom</span>
+                      {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
+                    </div>
+                    <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "10px", marginBottom: "12px" }}>
+                      {cq.question_text}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePracticeCustom(cq)}
+                      disabled={loading}
+                      style={{
+                        backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                        borderRadius: "8px", padding: "6px 14px",
+                        fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                      }}
+                    >
+                      Practice
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : tab === "bank" ? (
           <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "16px" }}>
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
               <span style={badgeStyle}>{question.category}</span>
@@ -653,7 +806,8 @@ function Practice() {
       </div>
       <AddCustomQuestionModal
         open={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
+        onClose={() => { setAddModalOpen(false); setPrefillQuestion(""); }}
+        initialText={prefillQuestion}
         onAdd={handleAddCustom}
       />
     </div>
