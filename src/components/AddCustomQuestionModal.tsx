@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export const CUSTOM_QUESTION_TYPES = [
   "Product Sense",
@@ -14,6 +14,7 @@ export type CustomQuestionType = (typeof CUSTOM_QUESTION_TYPES)[number];
 interface Props {
   open: boolean;
   onClose: () => void;
+  initialText?: string;
   onAdd: (input: {
     question_text: string;
     question_type: string;
@@ -22,13 +23,20 @@ interface Props {
   }) => Promise<void> | void;
 }
 
-export function AddCustomQuestionModal({ open, onClose, onAdd }: Props) {
-  const [text, setText] = useState("");
+export function AddCustomQuestionModal({ open, onClose, onAdd, initialText }: Props) {
+  const [text, setText] = useState(initialText ?? "");
   const [type, setType] = useState<CustomQuestionType>("Product Sense");
   const [company, setCompany] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setText(initialText ?? "");
+      setError(null);
+    }
+  }, [open, initialText]);
 
   if (!open) return null;
 
