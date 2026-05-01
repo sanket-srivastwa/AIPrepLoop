@@ -925,6 +925,40 @@ function Practice() {
           </div>
         )}
 
+        {practiceStarted && (
+          <div
+            ref={nowPracticingRef}
+            style={{
+              backgroundColor: "#ffffff", border: "1px solid #534AB7",
+              borderRadius: "12px", padding: "16px",
+              marginTop: "8px", marginBottom: "16px",
+              scrollMarginTop: "16px",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "11px", color: "#534AB7", fontWeight: 600,
+                textTransform: "uppercase", letterSpacing: "0.06em",
+                marginBottom: "8px",
+              }}
+            >
+              Now practicing
+            </div>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+              <span style={badgeStyle}>{question.category}</span>
+              {question.source === "custom" && <span style={customBadgeStyle}>Custom</span>}
+              {question.company && <span style={companyTagStyle}>{question.company}</span>}
+            </div>
+            <div
+              style={{
+                fontSize: "14px", color: "#1a1a1a", lineHeight: 1.55, marginTop: "10px",
+              }}
+            >
+              {question.text}
+            </div>
+          </div>
+        )}
+
         <UnifiedChat
           phase={phase}
           chat={chat}
