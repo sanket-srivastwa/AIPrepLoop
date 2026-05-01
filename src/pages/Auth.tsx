@@ -66,14 +66,19 @@ export default function Auth() {
     setSubmitting(true);
     try {
       if (mode === "signup") {
-        const redirectUrl = `https://aipreploop.com/dashboard`;
         const { error, data } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: redirectUrl },
+                email,
+                password,
         });
         if (error) throw error;
-        if (data.user) await flushOnboardingStash(data.user.id);
+        if (data.user && data.session) {
+          await flushOnboardingStash(data.user.id);
+      } else if (data.user && !data.session) {
+        // Auto sign in after signup
+        const { error: signInError, data: signInData } = await supabase.auth.signInWithPassword({ email, password });
+        if (signInError) throw signInError;
+        if (signInData.user) await flushOnboardingStash(signInData.user.id);
+      }
       } else {
         const { error, data } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
