@@ -172,6 +172,7 @@ function Practice() {
       setError(null);
       setTab("bank");
       resetClarification();
+      setPracticeStarted(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qid]);
@@ -211,6 +212,7 @@ function Practice() {
         setError(null);
         setTab("mine");
         resetClarification();
+        setPracticeStarted(true);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
