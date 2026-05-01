@@ -94,6 +94,18 @@ function Practice() {
   const [search, setSearch] = useState("");
   const [prefillQuestion, setPrefillQuestion] = useState("");
 
+  // Track whether the user has explicitly started practicing a question.
+  // Controls visibility of the "Now Practicing" card above the chat.
+  const [practiceStarted, setPracticeStarted] = useState<boolean>(() => Boolean(qid || cqid));
+  const nowPracticingRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToNowPracticing = useCallback(() => {
+    // Defer to next frame so the card is mounted before scrolling.
+    requestAnimationFrame(() => {
+      nowPracticingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, []);
+
   // My Questions list controls
   type MineSort = "newest" | "oldest" | "category";
   const [mineSort, setMineSort] = useState<MineSort>("newest");
