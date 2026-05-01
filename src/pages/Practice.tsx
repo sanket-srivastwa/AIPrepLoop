@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mic, Square, Plus, Send } from "lucide-react";
 import { HomeButton } from "@/components/HomeButton";
@@ -94,6 +94,18 @@ function Practice() {
   const [search, setSearch] = useState("");
   const [prefillQuestion, setPrefillQuestion] = useState("");
 
+  // Track whether the user has explicitly started practicing a question.
+  // Controls visibility of the "Now Practicing" card above the chat.
+  const [practiceStarted, setPracticeStarted] = useState<boolean>(() => Boolean(qid || cqid));
+  const nowPracticingRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToNowPracticing = useCallback(() => {
+    // Defer to next frame so the card is mounted before scrolling.
+    requestAnimationFrame(() => {
+      nowPracticingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, []);
+
   // My Questions list controls
   type MineSort = "newest" | "oldest" | "category";
   const [mineSort, setMineSort] = useState<MineSort>("newest");
@@ -160,6 +172,7 @@ function Practice() {
       setError(null);
       setTab("bank");
       resetClarification();
+      setPracticeStarted(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qid]);
@@ -199,6 +212,7 @@ function Practice() {
         setError(null);
         setTab("mine");
         resetClarification();
+        setPracticeStarted(true);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -262,6 +276,8 @@ function Practice() {
     setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
   const handleShuffle = () => {
     const cur = question.source === "bank"
@@ -271,6 +287,8 @@ function Practice() {
     setFilter("All"); setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
@@ -450,6 +468,8 @@ function Practice() {
     setError(null);
     setSearchParams({ cqid: q.id }, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
 
   const filterButtons: Filter[] = ["All", ...categories];
@@ -485,6 +505,8 @@ function Practice() {
     setTab("bank");
     setSearchParams({ qid: String(q.id) }, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
 
   const openAddModalWithPrefill = (text: string) => {
@@ -749,32 +771,6 @@ function Practice() {
               </div>
             </div>
 
-            {question.source === "custom" && (
-              <div
-                style={{
-                  backgroundColor: "#ffffff", border: "1px solid #534AB7",
-                  borderRadius: "12px", padding: "16px", marginBottom: "12px",
-                }}
-              >
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                  <span style={badgeStyle}>{question.category}</span>
-                  <span style={customBadgeStyle}>Custom</span>
-                  {question.company && <span style={companyTagStyle}>{question.company}</span>}
-                </div>
-                <div
-                  style={{
-                    fontSize: "12px", color: "#534AB7", fontWeight: 500,
-                    marginTop: "10px",
-                  }}
-                >
-                  Now practicing
-                </div>
-                <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "4px" }}>
-                  {question.text}
-                </div>
-              </div>
-            )}
-
             {sortedCustomQuestions.length === 0 ? (
               <div
                 style={{
@@ -926,6 +922,40 @@ function Practice() {
                 )}
               </>
             )}
+          </div>
+        )}
+
+        {practiceStarted && (
+          <div
+            ref={nowPracticingRef}
+            style={{
+              backgroundColor: "#ffffff", border: "1px solid #534AB7",
+              borderRadius: "12px", padding: "16px",
+              marginTop: "8px", marginBottom: "16px",
+              scrollMarginTop: "16px",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "11px", color: "#534AB7", fontWeight: 600,
+                textTransform: "uppercase", letterSpacing: "0.06em",
+                marginBottom: "8px",
+              }}
+            >
+              Now practicing
+            </div>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+              <span style={badgeStyle}>{question.category}</span>
+              {question.source === "custom" && <span style={customBadgeStyle}>Custom</span>}
+              {question.company && <span style={companyTagStyle}>{question.company}</span>}
+            </div>
+            <div
+              style={{
+                fontSize: "14px", color: "#1a1a1a", lineHeight: 1.55, marginTop: "10px",
+              }}
+            >
+              {question.text}
+            </div>
           </div>
         )}
 
