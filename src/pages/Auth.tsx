@@ -66,20 +66,21 @@ export default function Auth() {
     setSubmitting(true);
     try {
       if (mode === "signup") {
-        const { error, data } = await supabase.auth.signUp({
-                email,
-                password,
+        const { error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
         });
-        if (error) throw error;
-        if (data.user && data.session) {
-          await flushOnboardingStash(data.user.id);
-      } else if (data.user && !data.session) {
-        // Auto sign in after signup
-        const { error: signInError, data: signInData } = await supabase.auth.signInWithPassword({ email, password });
+        if (signUpError && !signUpError.message.includes("already registered")) {
+          throw signUpError;
+        }
+        // Immediately sign in after signup — bypasses email confirmation
+        const { error: signInError, data } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
         if (signInError) throw signInError;
-        if (signInData.user) await flushOnboardingStash(signInData.user.id);
-      }
-      } else {
+        if (data.user) await flushOnboardingStash(data.user.id);
+        } else {
         const { error, data } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         if (data.user) await flushOnboardingStash(data.user.id);
