@@ -66,7 +66,7 @@ export default function Auth() {
     setSubmitting(true);
     try {
       if (mode === "signup") {
-        const redirectUrl = `${window.location.origin}/dashboard`;
+        const redirectUrl = `https://aipreploop.com/dashboard`;
         const { error, data } = await supabase.auth.signUp({
           email,
           password,
