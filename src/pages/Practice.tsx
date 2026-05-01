@@ -225,6 +225,35 @@ function Practice() {
     );
   }, [customQuestions, filter]);
 
+  const sortedCustomQuestions = useMemo(() => {
+    const arr = [...filteredCustomQuestions];
+    if (mineSort === "newest") {
+      arr.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+    } else if (mineSort === "oldest") {
+      arr.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+    } else {
+      arr.sort((a, b) =>
+        normalizeCategory(a.question_type).localeCompare(normalizeCategory(b.question_type)),
+      );
+    }
+    return arr;
+  }, [filteredCustomQuestions, mineSort]);
+
+  const mineTotalPages = Math.max(1, Math.ceil(sortedCustomQuestions.length / MINE_PAGE_SIZE));
+  const mineCurrentPage = Math.min(minePage, mineTotalPages);
+  const paginatedCustomQuestions = useMemo(
+    () =>
+      sortedCustomQuestions.slice(
+        (mineCurrentPage - 1) * MINE_PAGE_SIZE,
+        mineCurrentPage * MINE_PAGE_SIZE,
+      ),
+    [sortedCustomQuestions, mineCurrentPage],
+  );
+
+  useEffect(() => {
+    setMinePage(1);
+  }, [filter, mineSort, tab]);
+
   const handleNext = () => {
     const cur = question.source === "bank"
       ? filteredQuestions.find((q) => String(q.id) === question.id)
