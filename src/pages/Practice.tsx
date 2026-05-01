@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mic, Square, Plus, Send } from "lucide-react";
 import { HomeButton } from "@/components/HomeButton";
