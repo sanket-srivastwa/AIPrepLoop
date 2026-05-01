@@ -771,32 +771,6 @@ function Practice() {
               </div>
             </div>
 
-            {question.source === "custom" && (
-              <div
-                style={{
-                  backgroundColor: "#ffffff", border: "1px solid #534AB7",
-                  borderRadius: "12px", padding: "16px", marginBottom: "12px",
-                }}
-              >
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                  <span style={badgeStyle}>{question.category}</span>
-                  <span style={customBadgeStyle}>Custom</span>
-                  {question.company && <span style={companyTagStyle}>{question.company}</span>}
-                </div>
-                <div
-                  style={{
-                    fontSize: "12px", color: "#534AB7", fontWeight: 500,
-                    marginTop: "10px",
-                  }}
-                >
-                  Now practicing
-                </div>
-                <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "4px" }}>
-                  {question.text}
-                </div>
-              </div>
-            )}
-
             {sortedCustomQuestions.length === 0 ? (
               <div
                 style={{
