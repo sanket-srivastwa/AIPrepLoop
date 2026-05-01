@@ -94,6 +94,13 @@ function Practice() {
   const [search, setSearch] = useState("");
   const [prefillQuestion, setPrefillQuestion] = useState("");
 
+  // My Questions list controls
+  type MineSort = "newest" | "oldest" | "category";
+  const [mineSort, setMineSort] = useState<MineSort>("newest");
+  const [minePage, setMinePage] = useState(1);
+  const [expandedMineId, setExpandedMineId] = useState<string | null>(null);
+  const MINE_PAGE_SIZE = 10;
+
   // Clarification phase state
   const [phase, setPhase] = useState<InterviewPhase>("clarification");
   const [chat, setChat] = useState<ChatMsg[]>([]);
@@ -217,6 +224,35 @@ function Practice() {
       (cq) => normalizeCategory(cq.question_type) === filter,
     );
   }, [customQuestions, filter]);
+
+  const sortedCustomQuestions = useMemo(() => {
+    const arr = [...filteredCustomQuestions];
+    if (mineSort === "newest") {
+      arr.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+    } else if (mineSort === "oldest") {
+      arr.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+    } else {
+      arr.sort((a, b) =>
+        normalizeCategory(a.question_type).localeCompare(normalizeCategory(b.question_type)),
+      );
+    }
+    return arr;
+  }, [filteredCustomQuestions, mineSort]);
+
+  const mineTotalPages = Math.max(1, Math.ceil(sortedCustomQuestions.length / MINE_PAGE_SIZE));
+  const mineCurrentPage = Math.min(minePage, mineTotalPages);
+  const paginatedCustomQuestions = useMemo(
+    () =>
+      sortedCustomQuestions.slice(
+        (mineCurrentPage - 1) * MINE_PAGE_SIZE,
+        mineCurrentPage * MINE_PAGE_SIZE,
+      ),
+    [sortedCustomQuestions, mineCurrentPage],
+  );
+
+  useEffect(() => {
+    setMinePage(1);
+  }, [filter, mineSort, tab]);
 
   const handleNext = () => {
     const cur = question.source === "bank"
@@ -680,20 +716,37 @@ function Practice() {
               }}
             >
               <div style={{ fontSize: "13px", color: "#666" }}>
-                {filteredCustomQuestions.length} {filteredCustomQuestions.length === 1 ? "question" : "questions"}
+                {sortedCustomQuestions.length} {sortedCustomQuestions.length === 1 ? "question" : "questions"}
               </div>
-              <button
-                type="button"
-                onClick={() => setAddModalOpen(true)}
-                style={{
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                  backgroundColor: "#534AB7", color: "#ffffff", border: "none",
-                  borderRadius: "8px", padding: "6px 12px",
-                  fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
-                }}
-              >
-                <Plus size={14} /> Add question
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <label style={{ fontSize: "12px", color: "#666" }}>Sort by:</label>
+                <select
+                  value={mineSort}
+                  onChange={(e) => setMineSort(e.target.value as MineSort)}
+                  style={{
+                    fontSize: "12px", color: "#1a1a1a",
+                    border: "1px solid #e5e5e5", borderRadius: "8px",
+                    padding: "5px 8px", background: "#ffffff",
+                    fontFamily: "inherit", cursor: "pointer",
+                  }}
+                >
+                  <option value="newest">Newest</option>
+                  <option value="oldest">Oldest</option>
+                  <option value="category">Category</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setAddModalOpen(true)}
+                  style={{
+                    display: "inline-flex", alignItems: "center", gap: "6px",
+                    backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                    borderRadius: "8px", padding: "6px 12px",
+                    fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                  }}
+                >
+                  <Plus size={14} /> Add question
+                </button>
+              </div>
             </div>
 
             {question.source === "custom" && (
@@ -722,7 +775,7 @@ function Practice() {
               </div>
             )}
 
-            {filteredCustomQuestions.length === 0 ? (
+            {sortedCustomQuestions.length === 0 ? (
               <div
                 style={{
                   border: "1px dashed #e5e5e5", borderRadius: "12px",
@@ -734,56 +787,144 @@ function Practice() {
                   : `No custom questions in ${filter}.`}
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {filteredCustomQuestions.map((cq) => (
+              <>
+                <div
+                  style={{
+                    border: "1px solid #e5e5e5", borderRadius: "12px",
+                    overflow: "hidden", backgroundColor: "#ffffff",
+                  }}
+                >
+                  {paginatedCustomQuestions.map((cq, idx) => {
+                    const expanded = expandedMineId === cq.id;
+                    const truncated =
+                      cq.question_text.length > 60
+                        ? cq.question_text.slice(0, 60).trimEnd() + "…"
+                        : cq.question_text;
+                    const cat = normalizeCategory(cq.question_type);
+                    return (
+                      <div
+                        key={cq.id}
+                        style={{
+                          borderTop: idx === 0 ? "none" : "1px solid #f0f0f0",
+                        }}
+                      >
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setExpandedMineId(expanded ? null : cq.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setExpandedMineId(expanded ? null : cq.id);
+                            }
+                          }}
+                          style={{
+                            display: "flex", alignItems: "center", gap: "10px",
+                            padding: "8px 12px", cursor: "pointer",
+                            backgroundColor: expanded ? "#fafafa" : "#ffffff",
+                          }}
+                        >
+                          <span
+                            style={{
+                              ...(cat === "General" ? neutralBadgeStyle : badgeStyle),
+                              flexShrink: 0, fontSize: "11px", padding: "2px 8px",
+                            }}
+                          >
+                            {cat}
+                          </span>
+                          <span
+                            style={{
+                              flex: 1, fontSize: "13px", color: "#1a1a1a",
+                              overflow: "hidden", textOverflow: "ellipsis",
+                              whiteSpace: "nowrap", minWidth: 0,
+                            }}
+                          >
+                            {truncated}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePracticeCustom(cq);
+                            }}
+                            disabled={loading}
+                            style={{
+                              backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                              borderRadius: "6px", padding: "4px 10px",
+                              fontSize: "12px", fontWeight: 500, cursor: "pointer",
+                              fontFamily: "inherit", flexShrink: 0,
+                            }}
+                          >
+                            Practice
+                          </button>
+                        </div>
+                        {expanded && (
+                          <div
+                            style={{
+                              padding: "0 12px 12px 12px",
+                              backgroundColor: "#fafafa",
+                            }}
+                          >
+                            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                              {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
+                              {cq.is_public && (
+                                <span style={{ ...companyTagStyle, backgroundColor: "#f3f4f6", color: "#666" }}>
+                                  Public
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: "13px", color: "#1a1a1a", lineHeight: 1.55 }}>
+                              {cq.question_text}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {mineTotalPages > 1 && (
                   <div
-                    key={cq.id}
                     style={{
-                      backgroundColor: "#ffffff", border: "1px solid #e5e5e5",
-                      borderRadius: "12px", padding: "14px",
+                      display: "flex", justifyContent: "center", alignItems: "center",
+                      gap: "12px", marginTop: "12px",
                     }}
                   >
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                      <span
-                        style={
-                          normalizeCategory(cq.question_type) === "General"
-                            ? neutralBadgeStyle
-                            : badgeStyle
-                        }
-                      >
-                        {normalizeCategory(cq.question_type)}
-                      </span>
-                      {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
-                      {cq.is_public && (
-                        <span style={{ ...companyTagStyle, backgroundColor: "#f3f4f6", color: "#666" }}>
-                          Public
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5,
-                        marginTop: "10px", marginBottom: "12px",
-                      }}
-                    >
-                      {cq.question_text}
-                    </div>
                     <button
                       type="button"
-                      onClick={() => handlePracticeCustom(cq)}
-                      disabled={loading}
+                      onClick={() => setMinePage((p) => Math.max(1, p - 1))}
+                      disabled={mineCurrentPage === 1}
                       style={{
-                        backgroundColor: "#534AB7", color: "#ffffff", border: "none",
-                        borderRadius: "8px", padding: "6px 14px",
-                        fontSize: "13px", fontWeight: 500, cursor: "pointer",
-                        fontFamily: "inherit",
+                        background: "#ffffff",
+                        border: "1px solid #e5e5e5",
+                        borderRadius: "8px", padding: "5px 12px",
+                        fontSize: "12px", fontFamily: "inherit",
+                        color: mineCurrentPage === 1 ? "#bbb" : "#1a1a1a",
+                        cursor: mineCurrentPage === 1 ? "not-allowed" : "pointer",
                       }}
                     >
-                      Practice
+                      Previous
+                    </button>
+                    <span style={{ fontSize: "12px", color: "#666" }}>
+                      Page {mineCurrentPage} of {mineTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMinePage((p) => Math.min(mineTotalPages, p + 1))}
+                      disabled={mineCurrentPage === mineTotalPages}
+                      style={{
+                        background: "#ffffff",
+                        border: "1px solid #e5e5e5",
+                        borderRadius: "8px", padding: "5px 12px",
+                        fontSize: "12px", fontFamily: "inherit",
+                        color: mineCurrentPage === mineTotalPages ? "#bbb" : "#1a1a1a",
+                        cursor: mineCurrentPage === mineTotalPages ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      Next
                     </button>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
           </div>
         )}
