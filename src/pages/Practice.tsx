@@ -274,6 +274,8 @@ function Practice() {
     setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
   const handleShuffle = () => {
     const cur = question.source === "bank"
@@ -283,6 +285,8 @@ function Practice() {
     setFilter("All"); setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
   const handleFilterChange = (f: Filter) => {
     setFilter(f);
@@ -462,6 +466,8 @@ function Practice() {
     setError(null);
     setSearchParams({ cqid: q.id }, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
 
   const filterButtons: Filter[] = ["All", ...categories];
@@ -497,6 +503,8 @@ function Practice() {
     setTab("bank");
     setSearchParams({ qid: String(q.id) }, { replace: true });
     resetClarification();
+    setPracticeStarted(true);
+    scrollToNowPracticing();
   };
 
   const openAddModalWithPrefill = (text: string) => {
