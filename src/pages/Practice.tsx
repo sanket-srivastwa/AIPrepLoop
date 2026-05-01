@@ -94,6 +94,13 @@ function Practice() {
   const [search, setSearch] = useState("");
   const [prefillQuestion, setPrefillQuestion] = useState("");
 
+  // My Questions list controls
+  type MineSort = "newest" | "oldest" | "category";
+  const [mineSort, setMineSort] = useState<MineSort>("newest");
+  const [minePage, setMinePage] = useState(1);
+  const [expandedMineId, setExpandedMineId] = useState<string | null>(null);
+  const MINE_PAGE_SIZE = 10;
+
   // Clarification phase state
   const [phase, setPhase] = useState<InterviewPhase>("clarification");
   const [chat, setChat] = useState<ChatMsg[]>([]);
