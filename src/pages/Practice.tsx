@@ -181,8 +181,8 @@ function Practice() {
     if (!user) return;
     const { data } = await supabase
       .from("custom_questions")
-      .select("id, question_text, question_type, company, is_public, created_at")
-      .eq("user_id", user.id)
+      .select("id, question_text, question_type, company, is_public, created_at, user_id")
+      .or(`user_id.eq.${user.id},is_public.eq.true`)
       .order("created_at", { ascending: false });
     setCustomQuestions(data ?? []);
     return data ?? [];
