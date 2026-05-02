@@ -887,7 +887,7 @@ const searchCustomResults = useMemo(
                   ›
                 </button>
                 <span style={{ fontSize: "12px", color: "#888", marginLeft: "8px" }}>
-                  {allBankQuestions.length} questions
+                  Page {bankCurrentPage} of {bankTotalPages}
                 </span>
               </div>
             )}
