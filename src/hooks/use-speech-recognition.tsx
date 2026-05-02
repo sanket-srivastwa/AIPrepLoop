@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// Minimal types for the Web Speech API (not in TS DOM lib by default)
 type SpeechRecognitionAlternativeLike = { transcript: string };
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -41,7 +40,6 @@ export function isSpeechRecognitionSupported(): boolean {
 
 export interface UseSpeechRecognitionOptions {
   lang?: string;
-  /** Called with the latest combined transcript (final + interim) on every update. */
   onTranscript?: (text: string) => void;
 }
 
@@ -52,9 +50,8 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   const [supported, setSupported] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const finalTranscriptRef = useRef<string>("");
-  const baseTextRef = useRef<string>("");
   const onTranscriptRef = useRef(onTranscript);
+  const sessionIdRef = useRef(0);
 
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
@@ -65,97 +62,102 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   }, []);
 
   const stop = useCallback(() => {
+    sessionIdRef.current += 1; // invalidate current session
     const r = recognitionRef.current;
     if (r) {
-      try {
-        r.stop();
-      } catch {
-        // ignore
-      }
+      try { r.stop(); } catch { /* ignore */ }
+      recognitionRef.current = null;
     }
     setListening(false);
   }, []);
 
-  const start = useCallback(
-    async (initialText: string = "") => {
-      const Ctor = getRecognitionCtor();
-      if (!Ctor) {
-        setError("Speech recognition is not supported in this browser.");
-        return;
-      }
+  const start = useCallback(async () => {
+    const Ctor = getRecognitionCtor();
+    if (!Ctor) {
+      setError("Speech recognition is not supported in this browser.");
+      return;
+    }
 
-      // Ask for mic permission explicitly so the user gets a clear prompt.
-      try {
-        if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          // We don't need the stream itself — recognition will request its own.
-          stream.getTracks().forEach((t) => t.stop());
+    // Stop any existing session first
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch { /* ignore */ }
+      recognitionRef.current = null;
+    }
+
+    // Ask mic permission
+    try {
+      if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    } catch {
+      setError("Microphone permission denied. Please allow access and try again.");
+      return;
+    }
+
+    setError(null);
+
+    // New session — increment ID so stale callbacks are ignored
+    sessionIdRef.current += 1;
+    const thisSession = sessionIdRef.current;
+
+    // These track ONLY this session's transcript
+    let sessionFinal = "";
+    let sessionInterim = "";
+
+    const recognition = new Ctor();
+    recognition.lang = lang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event) => {
+      // Ignore if this session was cancelled
+      if (sessionIdRef.current !== thisSession) return;
+
+      sessionFinal = "";
+      sessionInterim = "";
+
+      for (let i = 0; i < event.results.length; i++) {
+        const result = event.results[i];
+        const text = result[0].transcript;
+        if (result.isFinal) {
+          sessionFinal += text;
+        } else {
+          sessionInterim += text;
         }
-      } catch {
-        setError("Microphone permission denied. Please allow access and try again.");
-        return;
       }
 
-      setError(null);
-      finalTranscriptRef.current = "";
-      // Always start fresh — don't append to previous input
-      baseTextRef.current = "";
+      const combined = (sessionFinal + sessionInterim).trimStart();
+      onTranscriptRef.current?.(combined);
+    };
 
-      const recognition = new Ctor();
-      recognition.lang = lang;
-      recognition.continuous = true;
-      recognition.interimResults = true;
+    recognition.onerror = (e) => {
+      if (sessionIdRef.current !== thisSession) return;
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      setError(`Speech recognition error: ${e.error}`);
+      setListening(false);
+    };
 
-      recognition.onresult = (event) => {
-        let interim = "";
-        // Reset final transcript on each new result event to prevent accumulation
-        let finalThisSession = "";
-        for (let i = 0; i < event.results.length; i++) {
-          const result = event.results[i];
-          const text = result[0].transcript;
-          if (result.isFinal) {
-            finalThisSession += text;
-          } else {
-            interim += text;
-          }
-        }
-        finalTranscriptRef.current = finalThisSession;
-        const combined = (finalTranscriptRef.current + interim).trimStart();
-        onTranscriptRef.current?.(combined);
-      };
+    recognition.onend = () => {
+      if (sessionIdRef.current !== thisSession) return;
+      setListening(false);
+    };
 
-      recognition.onerror = (e) => {
-        if (e.error === "no-speech" || e.error === "aborted") return;
-        setError(`Speech recognition error: ${e.error}`);
-        setListening(false);
-      };
-
-      recognition.onend = () => {
-        setListening(false);
-      };
-
-      recognitionRef.current = recognition;
-      try {
-        recognition.start();
-        setListening(true);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not start recording");
-        setListening(false);
-      }
-    },
-    [lang],
-  );
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+      setListening(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start recording");
+      setListening(false);
+    }
+  }, [lang]);
 
   useEffect(() => {
     return () => {
+      sessionIdRef.current += 1;
       const r = recognitionRef.current;
-      if (r) {
-        try {
-          r.stop();
-        } catch {
-          // ignore
-        }
-      }
+      if (r) { try { r.stop(); } catch { /* ignore */ } }
     };
   }, []);
 
