@@ -715,7 +715,6 @@ const searchCustomResults = useMemo(
                   </div>
                 ))}
                 {searchCustomResults.map((cq) => (
-{searchCustomResults.map((cq) => (
                   <div
                     key={`custom-${cq.id}`}
                     style={{
