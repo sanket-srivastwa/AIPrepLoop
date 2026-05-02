@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Flame, Sparkles, ChevronDown, Home } from "lucide-react";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Flame, Sparkles, ChevronDown, Home, RotateCcw, History } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { HomeButton } from "@/components/HomeButton";
@@ -43,6 +43,7 @@ export default function FeedbackPage() {
 
 function FeedbackView() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const id = params.get("id") ?? undefined;
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [company, setCompany] = useState<string>("");
@@ -55,8 +56,8 @@ function FeedbackView() {
     (async () => {
       try {
         const q = id
-          ? supabase.from("sessions").select("id, full_feedback_json, company").eq("id", id).maybeSingle()
-          : supabase.from("sessions").select("id, full_feedback_json, company").order("created_at", { ascending: false }).limit(1).maybeSingle();
+          ? supabase.from("sessions").select("id, full_feedback_json, company, question_text, question_type, user_answer").eq("id", id).maybeSingle()
+          : supabase.from("sessions").select("id, full_feedback_json, company, question_text, question_type, user_answer").order("created_at", { ascending: false }).limit(1).maybeSingle();
         const { data, error } = await q;
         if (cancelled) return;
         if (error) throw error;
@@ -199,12 +200,33 @@ function FeedbackView() {
           })}
         </div>
 
-        <Link to="/practice" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "48px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", fontSize: "15px", fontWeight: 500, textDecoration: "none" }}>
-          Practice another question →
-        </Link>
-        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", height: "44px", backgroundColor: "#ffffff", border: "1px solid #534AB7", color: "#534AB7", borderRadius: "8px", fontSize: "14px", fontWeight: 500, textDecoration: "none", marginTop: "10px" }}>
-          <Home size={16} />
-          Back to dashboard
+{/* Primary — Retry same question */}
+        <button
+          type="button"
+          onClick={() => {
+            const params = new URLSearchParams();
+            if (data?.question_type) params.set("question_type", data.question_type);
+            if (data?.question_text) params.set("prefill", data.question_text);
+            navigate(`/practice?retry=1`);
+          }}
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", height: "48px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", fontSize: "15px", fontWeight: 500, border: "none", cursor: "pointer", fontFamily: "inherit" }}
+        >
+          <RotateCcw size={16} /> Retry this question
+        </button>
+
+        {/* Secondary row — Practice new + History */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px" }}>
+          <Link to="/practice" style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "44px", backgroundColor: "#ffffff", border: "1px solid #534AB7", color: "#534AB7", borderRadius: "8px", fontSize: "13px", fontWeight: 500, textDecoration: "none" }}>
+            New question →
+          </Link>
+          <Link to="/history" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", height: "44px", backgroundColor: "#ffffff", border: "1px solid #e5e5e5", color: "#1a1a1a", borderRadius: "8px", fontSize: "13px", fontWeight: 500, textDecoration: "none" }}>
+            <History size={14} /> Past sessions
+          </Link>
+        </div>
+
+        {/* Tertiary — Dashboard */}
+        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", width: "100%", height: "40px", backgroundColor: "transparent", border: "none", color: "#888", borderRadius: "8px", fontSize: "13px", textDecoration: "none", marginTop: "6px" }}>
+          <Home size={14} /> Back to dashboard
         </Link>
       </div>
     </div>
