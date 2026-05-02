@@ -72,6 +72,10 @@ export default function Auth() {
         });
         if (signUpError) throw signUpError;
         if (data.user) await flushOnboardingStash(data.user.id);
+        // Fire-and-forget welcome email; don't block signup if it fails
+        supabase.functions
+          .invoke("send-welcome-email", { body: { email } })
+          .catch((err) => console.error("welcome email failed", err));
       } else {
         const { error: signInError, data } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
