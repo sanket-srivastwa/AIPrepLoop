@@ -1190,7 +1190,7 @@ function UnifiedChat({
   const canSend = !disabled && input.trim().length > 0;
   const placeholder = isAnswering
     ? "Type your full answer here..."
-    : "Type a clarifying question, or say 'I'm ready to answer'...";
+    : "Ask a clarifying question, or say 'I'm ready to answer'...";
 
   return (
     <div>
