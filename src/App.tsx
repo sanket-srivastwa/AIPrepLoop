@@ -11,6 +11,7 @@ import Dashboard from "./pages/Dashboard.tsx";
 import Practice from "./pages/Practice.tsx";
 import Feedback from "./pages/Feedback.tsx";
 import History from "./pages/History.tsx";
+import { FeedbackWidget } from "./components/FeedbackWidget.tsx";
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -19,6 +20,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+      <FeedbackWidget />
         <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
