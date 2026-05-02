@@ -98,8 +98,8 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
 
       setError(null);
       finalTranscriptRef.current = "";
-      // Keep what's already in the textarea, append new speech to it.
-      baseTextRef.current = initialText.trim().length > 0 ? initialText.trim() + " " : "";
+      // Always start fresh — don't append to previous input
+      baseTextRef.current = "";
 
       const recognition = new Ctor();
       recognition.lang = lang;
