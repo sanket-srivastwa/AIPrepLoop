@@ -2,7 +2,9 @@ export type QuestionCategory =
   | "Product Sense"
   | "Metrics"
   | "Execution"
-  | "Strategy";
+  | "Strategy"
+  | "Design"
+  | "Behavioural";
 
 export interface Question {
   id: number;
