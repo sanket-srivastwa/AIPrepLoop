@@ -179,13 +179,22 @@ function Practice() {
 
   const loadCustomQuestions = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
+    const { data: myData } = await supabase
       .from("custom_questions")
       .select("id, question_text, question_type, company, is_public, created_at, user_id")
-      .or(`user_id.eq.${user.id},is_public.eq.true`)
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
-    setCustomQuestions(data ?? []);
-    return data ?? [];
+    setCustomQuestions(myData ?? []);
+    // Community questions — public questions from OTHER users only
+    const { data: publicData } = await supabase
+      .from("custom_questions")
+      .select("id, question_text, question_type, company, is_public, created_at, user_id")
+      .eq("is_public", true)
+      .neq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    setCommunityQuestions(publicData ?? []);
+    return myData ?? [];
   }, [user]);
 
   useEffect(() => {
