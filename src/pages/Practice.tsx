@@ -259,14 +259,6 @@ const filteredQuestions = useMemo(
     [filter],
   );
 
-  const filteredCommunityAsBank = useMemo(
-    () =>
-      communityQuestions
-        .filter((cq) => filter === "All" || normalizeCategory(cq.question_type) === filter)
-        .map((cq) => customToActive(cq)),
-    [communityQuestions, filter],
-  );
-
   const normalizeCategory = (raw: string | null | undefined): string => {
     if (!raw || !raw.trim()) return "General";
     return raw
@@ -275,6 +267,14 @@ const filteredQuestions = useMemo(
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
       .join(" ");
   };
+
+  const filteredCommunityAsBank = useMemo(
+    () =>
+      communityQuestions
+        .filter((cq) => filter === "All" || normalizeCategory(cq.question_type) === filter)
+        .map((cq) => customToActive(cq)),
+    [communityQuestions, filter],
+  );
 
   const filteredCustomQuestions = useMemo(() => {
     if (filter === "All") return customQuestions;
