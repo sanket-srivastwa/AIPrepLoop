@@ -169,7 +169,7 @@ const handleToggleRecording = () => {
       speech.stop();
     } else {
       setChatInput("");
-      void speech.start("");
+      void speech.start();
     }
   };
 
