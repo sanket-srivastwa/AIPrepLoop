@@ -185,7 +185,15 @@ function Practice() {
       .select("id, question_text, question_type, company, is_public, created_at, user_id")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
-    setCustomQuestions(myData ?? []);
+    // Deduplicate by question_text (case-insensitive)
+    const seen = new Set<string>();
+    const deduped = (myData ?? []).filter(q => {
+      const key = q.question_text.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    setCustomQuestions(deduped);
     // Community questions — public questions from OTHER users only
     const { data: publicData } = await supabase
       .from("custom_questions")
@@ -194,7 +202,15 @@ function Practice() {
       .neq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(50);
-    setCommunityQuestions(publicData ?? []);
+    // Deduplicate by question_text (case-insensitive)
+    const seenPublic = new Set<string>();
+    const dedupedPublic = (publicData ?? []).filter(q => {
+      const key = q.question_text.trim().toLowerCase();
+      if (seenPublic.has(key)) return false;
+      seenPublic.add(key);
+      return true;
+    });
+    setCommunityQuestions(dedupedPublic);
     return myData ?? [];
   }, [user]);
 
@@ -454,13 +470,18 @@ function Practice() {
     setPhase("answering");
   };
 
-  const handleAddCustom = async (input: {
+const handleAddCustom = async (input: {
     question_text: string;
     question_type: string;
     company: string | null;
     is_public: boolean;
   }) => {
     if (!user) throw new Error("Not signed in");
+    // Check for duplicate before inserting
+    const isDuplicate = customQuestions.some(
+      q => q.question_text.trim().toLowerCase() === input.question_text.trim().toLowerCase()
+    );
+    if (isDuplicate) throw new Error("You've already added this question.");
     const { error: insErr } = await supabase.from("custom_questions").insert({
       user_id: user.id,
       question_text: input.question_text,
