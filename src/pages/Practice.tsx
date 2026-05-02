@@ -17,7 +17,7 @@ type ChatMsg = { role: "user" | "interviewer"; text: string; phase: ChatPhaseTag
 const READY_REGEX = /\b(i['’]?m ready|ready to answer|let me (start|begin)|i['’]?ll (start|begin)|start my answer|begin my answer|i['’]?m going to (start|begin)|here['’]?s my answer)\b/i;
 
 type Filter = "All" | QuestionCategory;
-type Tab = "bank" | "mine" | "community";
+type Tab = "bank" | "mine";
 
 interface CustomQuestion {
   id: string;
@@ -641,7 +641,6 @@ const searchCustomResults = useMemo(
           {([
             { key: "bank", label: "Question bank" },
             { key: "mine", label: "My questions" },
-            { key: "community", label: "Community" },
           ] as { key: Tab; label: string }[]).map((t) => {
             const active = tab === t.key;
             return (
@@ -790,65 +789,64 @@ const searchCustomResults = useMemo(
               </div>
             )}
           </div>
-        ) : tab === "bank" ? (
-          <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "16px" }}>
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-              <span style={badgeStyle}>{question.category}</span>
-              {question.source === "custom" && <span style={customBadgeStyle}>Custom</span>}
-              {question.company && <span style={companyTagStyle}>{question.company}</span>}
-            </div>
-            <h1 style={{ fontSize: "16px", fontWeight: 500, color: "#1a1a1a", lineHeight: 1.6, marginTop: "12px", marginBottom: "16px" }}>
-              {question.text}
-            </h1>
-            <div style={{ height: "1px", backgroundColor: "#e5e5e5", marginBottom: "14px" }} />
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <button type="button" onClick={handleNext} disabled={loading}
-                style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                Next question
-              </button>
-              <button type="button" onClick={handleShuffle} disabled={loading}
-                style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                Shuffle
-              </button>
-            </div>
-          </div>
-) : tab === "community" ? (
+) : tab === "bank" ? (
           <div style={{ marginBottom: "16px" }}>
-            <div style={{ fontSize: "13px", color: "#666", marginBottom: "12px" }}>
-              {communityQuestions.length} questions shared by the community
-            </div>
-            {communityQuestions.length === 0 ? (
-              <div style={{
-                border: "1px dashed #e5e5e5", borderRadius: "12px",
-                padding: "24px", textAlign: "center", color: "#666", fontSize: "14px",
-              }}>
-                No community questions yet. Be the first to share one!
+            {/* Current question card */}
+            <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "12px" }}>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                <span style={badgeStyle}>{question.category}</span>
+                {question.source === "custom" && <span style={{ ...companyTagStyle, backgroundColor: "#f0fdf4", color: "#166534" }}>Community</span>}
+                {question.company && <span style={companyTagStyle}>{question.company}</span>}
               </div>
-            ) : (
-              <div style={{ border: "1px solid #e5e5e5", borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff" }}>
-                {communityQuestions
-                  .filter(cq => filter === "All" || normalizeCategory(cq.question_type) === filter)
-                  .slice(0, 50)
-                  .map((cq, idx, arr) => (
-                  <div key={cq.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 12px" }}>
-                      <span style={{ ...badgeStyle, flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
-                        {normalizeCategory(cq.question_type)}
-                      </span>
-                      <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-                        {cq.question_text}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handlePracticeCustom(cq)}
-                        disabled={loading}
-                        style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "4px 10px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
-                      >
-                        Practice
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <h1 style={{ fontSize: "16px", fontWeight: 500, color: "#1a1a1a", lineHeight: 1.6, marginTop: "12px", marginBottom: "16px" }}>
+                {question.text}
+              </h1>
+              <div style={{ height: "1px", backgroundColor: "#e5e5e5", marginBottom: "14px" }} />
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button type="button" onClick={handleNext} disabled={loading}
+                  style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+                  Next question
+                </button>
+                <button type="button" onClick={handleShuffle} disabled={loading}
+                  style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+                  Shuffle
+                </button>
+              </div>
+            </div>
+
+            {/* Community questions in the bank */}
+            {communityQuestions.filter(cq => filter === "All" || normalizeCategory(cq.question_type) === filter).length > 0 && (
+              <div>
+                <div style={{ fontSize: "12px", color: "#888", marginBottom: "8px", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                  From the community
+                </div>
+                <div style={{ border: "1px solid #e5e5e5", borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff" }}>
+                  {communityQuestions
+                    .filter(cq => filter === "All" || normalizeCategory(cq.question_type) === filter)
+                    .map((cq, idx, arr) => (
+                      <div key={cq.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px" }}>
+                          <span style={{ ...badgeStyle, flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
+                            {normalizeCategory(cq.question_type)}
+                          </span>
+                          <span style={{ ...companyTagStyle, backgroundColor: "#f0fdf4", color: "#166534", flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
+                            Community
+                          </span>
+                          <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                            {cq.question_text}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handlePracticeCustom(cq)}
+                            disabled={loading}
+                            style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "4px 10px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+                          >
+                            Practice
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
               </div>
             )}
           </div>
