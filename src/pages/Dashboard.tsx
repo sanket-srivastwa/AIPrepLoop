@@ -206,9 +206,37 @@ function Dashboard() {
     cancelEdit();
   };
 
-  const removeInterview = async (id: string) => {
-    const next = interviews.filter((iv) => iv.id !== id);
+const removeInterview = async (id: string) => {
+    if (!user) return;
+    // Find the company name before removing
+    const iv = interviews.find((i) => i.id === id);
+    const companyName = iv?.company ?? "";
+
+    // Remove from interviews JSONB
+    const next = interviews.filter((i) => i.id !== id);
     await persistInterviews(next);
+
+    // Permanently delete all practice sessions for this company
+    if (companyName) {
+      await supabase
+        .from("sessions")
+        .delete()
+        .eq("user_id", user.id)
+        .ilike("company", companyName);
+    }
+
+    // Clear local state
+    setCompanyStats((prev) => {
+      const updated = { ...prev };
+      delete updated[companyName.toLowerCase()];
+      return updated;
+    });
+    setScoresByCompany((prev) => {
+      const updated = { ...prev };
+      delete updated[companyName.toLowerCase()];
+      return updated;
+    });
+
     setConfirmRemoveId(null);
     if (editingId === id) cancelEdit();
   };
@@ -566,7 +594,7 @@ function Dashboard() {
               })()}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Your practice history will be hidden but not deleted.
+              This will permanently delete the interview and all practice sessions for this company. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
