@@ -132,7 +132,10 @@ function Practice() {
   }, []);
 
   const speech = useSpeechRecognition({
-    onTranscript: (text) => setChatInput(text),
+    onTranscript: (text) => {
+      // Always replace — never append to existing input
+      setChatInput(text);
+    },
   });
 
   useEffect(() => {
@@ -165,12 +168,8 @@ const handleToggleRecording = () => {
     if (speech.listening) {
       speech.stop();
     } else {
-      // Reset input synchronously before mic starts
       setChatInput("");
-      // Small delay to ensure state clears before transcript starts writing
-      setTimeout(() => {
-        void speech.start("");
-      }, 50);
+      void speech.start("");
     }
   };
 
