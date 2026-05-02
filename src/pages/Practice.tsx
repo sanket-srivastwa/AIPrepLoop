@@ -252,9 +252,17 @@ const handleToggleRecording = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cqid, user]);
 
-  const filteredQuestions = useMemo(
+const filteredQuestions = useMemo(
     () => (filter === "All" ? questions : questions.filter((q) => q.category === filter)),
     [filter],
+  );
+
+  const filteredCommunityAsBank = useMemo(
+    () =>
+      communityQuestions
+        .filter((cq) => filter === "All" || normalizeCategory(cq.question_type) === filter)
+        .map((cq) => customToActive(cq)),
+    [communityQuestions, filter],
   );
 
   const normalizeCategory = (raw: string | null | undefined): string => {
@@ -303,10 +311,12 @@ const handleToggleRecording = () => {
   }, [filter, mineSort, tab]);
 
   const handleNext = () => {
-    const cur = question.source === "bank"
-      ? filteredQuestions.find((q) => String(q.id) === question.id)
-      : undefined;
-    setQuestion(bankToActive(pickRandom(filteredQuestions, cur)));
+    const allBankQuestions = [
+      ...filteredQuestions.map(bankToActive),
+      ...filteredCommunityAsBank,
+    ];
+    const cur = allBankQuestions.find((q) => q.id === question.id);
+    setQuestion(pickRandom(allBankQuestions, cur));
     setAnswer(""); setError(null);
     if (cqid) setSearchParams({}, { replace: true });
     resetClarification();
@@ -802,54 +812,46 @@ const searchCustomResults = useMemo(
                 {question.text}
               </h1>
               <div style={{ height: "1px", backgroundColor: "#e5e5e5", marginBottom: "14px" }} />
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <button type="button" onClick={handleNext} disabled={loading}
-                  style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                  Next question
-                </button>
-                <button type="button" onClick={handleShuffle} disabled={loading}
-                  style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                  Shuffle
-                </button>
-              </div>
+<div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button type="button" onClick={handleNext} disabled={loading}
+                style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+                Next question
+              </button>
+              <button type="button" onClick={handleShuffle} disabled={loading}
+                style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+                Shuffle
+              </button>
             </div>
-
-            {/* Community questions in the bank */}
-            {communityQuestions.filter(cq => filter === "All" || normalizeCategory(cq.question_type) === filter).length > 0 && (
-              <div>
-                <div style={{ fontSize: "12px", color: "#888", marginBottom: "8px", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                  From the community
-                </div>
-                <div style={{ border: "1px solid #e5e5e5", borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff" }}>
-                  {communityQuestions
-                    .filter(cq => filter === "All" || normalizeCategory(cq.question_type) === filter)
-                    .map((cq, idx, arr) => (
-                      <div key={cq.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px" }}>
-                          <span style={{ ...badgeStyle, flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
-                            {normalizeCategory(cq.question_type)}
-                          </span>
-                          <span style={{ ...companyTagStyle, backgroundColor: "#f0fdf4", color: "#166534", flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
-                            Community
-                          </span>
-                          <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-                            {cq.question_text}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handlePracticeCustom(cq)}
-                            disabled={loading}
-                            style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "4px 10px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
-                          >
-                            Practice
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
           </div>
+
+          {/* Community questions appended inline to question bank */}
+          {filteredCommunityAsBank.length > 0 && (
+            <div style={{ border: "1px solid #e5e5e5", borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff", marginBottom: "12px" }}>
+              {filteredCommunityAsBank.map((cq, idx) => (
+                <div key={cq.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px" }}>
+                    <span style={{ ...badgeStyle, flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
+                      {cq.category}
+                    </span>
+                    <span style={{ backgroundColor: "#f0fdf4", color: "#166534", fontSize: "11px", padding: "2px 8px", borderRadius: "20px", fontWeight: 500, flexShrink: 0 }}>
+                      Community
+                    </span>
+                    <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                      {cq.text}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setQuestion(cq); setPracticeStarted(true); scrollToNowPracticing(); resetClarification(); }}
+                      disabled={loading}
+                      style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "4px 10px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+                    >
+                      Practice
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         ) : (
           <div style={{ marginBottom: "16px" }}>
             <div
