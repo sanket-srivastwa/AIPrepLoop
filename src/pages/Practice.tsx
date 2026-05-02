@@ -851,7 +851,8 @@ const searchCustomResults = useMemo(
                 </div>
               ))}
             </div>
-          )}
+        )}
+          </div>
         ) : (
           <div style={{ marginBottom: "16px" }}>
             <div
