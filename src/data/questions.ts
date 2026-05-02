@@ -33,6 +33,50 @@ export const questions: Question[] = [
   { id: 18, category: "Strategy", text: "A competitor just launched a feature identical to yours. What do you do?" },
   { id: 19, category: "Strategy", text: "How would you enter the Indian market with a new Google product?" },
   { id: 20, category: "Strategy", text: "Should Spotify move into podcasting? Build the business case." },
+  // Additional Product Sense
+  { id: 21, category: "Product Sense", text: "How would you improve LinkedIn's job search experience?" },
+  { id: 22, category: "Product Sense", text: "Design a product to help first-time homebuyers navigate the process." },
+  { id: 23, category: "Product Sense", text: "How would you improve YouTube's recommendation algorithm?" },
+  { id: 24, category: "Product Sense", text: "Design a feature to help people manage their screen time better." },
+  { id: 25, category: "Product Sense", text: "How would you improve Google Meet for remote teams?" },
+
+  // Additional Metrics
+  { id: 26, category: "Metrics", text: "How would you measure the success of LinkedIn's newsfeed?" },
+  { id: 27, category: "Metrics", text: "Uber's ride completion rate dropped 8% last month. How do you investigate?" },
+  { id: 28, category: "Metrics", text: "What metrics would you use to evaluate the health of a marketplace like Amazon?" },
+  { id: 29, category: "Metrics", text: "How would you measure the success of Duolingo?" },
+  { id: 30, category: "Metrics", text: "Netflix's average watch time per session dropped 15%. Walk me through your diagnosis." },
+  { id: 31, category: "Metrics", text: "What is your north star metric for WhatsApp and why?" },
+  { id: 32, category: "Metrics", text: "How would you measure the success of Google Search?" },
+
+  // Additional Execution
+  { id: 33, category: "Execution", text: "You're launching a new feature in 2 weeks but QA found a critical bug. What do you do?" },
+  { id: 34, category: "Execution", text: "Two of your top engineers just resigned. How do you handle the roadmap?" },
+  { id: 35, category: "Execution", text: "Your A/B test shows conflicting results across regions. How do you decide what to ship?" },
+  { id: 36, category: "Execution", text: "How do you manage a roadmap when you have no engineering bandwidth for 6 weeks?" },
+  { id: 37, category: "Execution", text: "A sales team keeps requesting custom features for individual clients. How do you handle this?" },
+  { id: 38, category: "Execution", text: "You disagree with your VP's product decision. What do you do?" },
+
+  // Additional Strategy
+  { id: 39, category: "Strategy", text: "How would you think about Google entering the healthcare market?" },
+  { id: 40, category: "Strategy", text: "Should Meta build a standalone AI assistant app? Make the case." },
+  { id: 41, category: "Strategy", text: "How would you grow WhatsApp's revenue without hurting user trust?" },
+  { id: 42, category: "Strategy", text: "A well-funded startup just copied your core feature. What's your response?" },
+  { id: 43, category: "Strategy", text: "How would you decide whether to build, buy, or partner for a new capability?" },
+  { id: 44, category: "Strategy", text: "Should Google build its own smartphone chip? Walk me through the decision." },
+
+  // Design
+  { id: 45, category: "Design", text: "Design an app to help people track their mental health." },
+  { id: 46, category: "Design", text: "How would you redesign the airport check-in experience?" },
+  { id: 47, category: "Design", text: "Design a product to help elderly people stay connected with family." },
+  { id: 48, category: "Design", text: "How would you design a carpooling feature for Google Maps?" },
+
+  // Behavioural
+  { id: 49, category: "Behavioural", text: "Tell me about a time you made a product decision with incomplete data." },
+  { id: 50, category: "Behavioural", text: "Describe a situation where you had to influence without authority." },
+  { id: 51, category: "Behavioural", text: "Tell me about a product you launched that failed. What did you learn?" },
+  { id: 52, category: "Behavioural", text: "How do you handle disagreements between engineering and design on your team?" },
+  { id: 53, category: "Behavioural", text: "Tell me about a time you had to say no to a stakeholder. How did you handle it?" },
 ];
 
 export const categories: QuestionCategory[] = [
