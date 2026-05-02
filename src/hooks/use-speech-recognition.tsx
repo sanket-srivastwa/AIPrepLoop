@@ -108,16 +108,19 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
 
       recognition.onresult = (event) => {
         let interim = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+        // Reset final transcript on each new result event to prevent accumulation
+        let finalThisSession = "";
+        for (let i = 0; i < event.results.length; i++) {
           const result = event.results[i];
           const text = result[0].transcript;
           if (result.isFinal) {
-            finalTranscriptRef.current += text;
+            finalThisSession += text;
           } else {
             interim += text;
           }
         }
-        const combined = (baseTextRef.current + finalTranscriptRef.current + interim).trimStart();
+        finalTranscriptRef.current = finalThisSession;
+        const combined = (finalTranscriptRef.current + interim).trimStart();
         onTranscriptRef.current?.(combined);
       };
 
