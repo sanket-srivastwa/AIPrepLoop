@@ -40,4 +40,6 @@ export const categories: QuestionCategory[] = [
   "Metrics",
   "Execution",
   "Strategy",
+  "Design",
+  "Behavioural"
 ];
