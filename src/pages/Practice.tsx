@@ -111,6 +111,8 @@ function Practice() {
   type MineSort = "newest" | "oldest" | "category";
   const [mineSort, setMineSort] = useState<MineSort>("newest");
   const [minePage, setMinePage] = useState(1);
+  const [bankPage, setBankPage] = useState(1);
+  const BANK_PAGE_SIZE = 10;
   const [expandedMineId, setExpandedMineId] = useState<string | null>(null);
   const MINE_PAGE_SIZE = 10;
 
@@ -295,6 +297,18 @@ const filteredQuestions = useMemo(
     return arr;
   }, [filteredCustomQuestions, mineSort]);
 
+  const allBankQuestions = useMemo(() => [
+    ...filteredQuestions.map((q) => ({ ...bankToActive(q), isCommunity: false })),
+    ...filteredCommunityAsBank.map((q) => ({ ...q, isCommunity: true })),
+  ], [filteredQuestions, filteredCommunityAsBank]);
+
+  const bankTotalPages = Math.max(1, Math.ceil(allBankQuestions.length / BANK_PAGE_SIZE));
+  const bankCurrentPage = Math.min(bankPage, bankTotalPages);
+  const paginatedBankQuestions = useMemo(
+    () => allBankQuestions.slice((bankCurrentPage - 1) * BANK_PAGE_SIZE, bankCurrentPage * BANK_PAGE_SIZE),
+    [allBankQuestions, bankCurrentPage],
+  );
+
   const mineTotalPages = Math.max(1, Math.ceil(sortedCustomQuestions.length / MINE_PAGE_SIZE));
   const mineCurrentPage = Math.min(minePage, mineTotalPages);
   const paginatedCustomQuestions = useMemo(
@@ -308,6 +322,7 @@ const filteredQuestions = useMemo(
 
   useEffect(() => {
     setMinePage(1);
+    setBankPage(1);
   }, [filter, mineSort, tab]);
 
   const handleNext = () => {
@@ -801,49 +816,33 @@ const searchCustomResults = useMemo(
           </div>
 ) : tab === "bank" ? (
           <div style={{ marginBottom: "16px" }}>
-            {/* Current question card */}
-            <div style={{ backgroundColor: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "12px", padding: "20px", marginBottom: "12px" }}>
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                <span style={badgeStyle}>{question.category}</span>
-                {question.source === "custom" && <span style={{ ...companyTagStyle, backgroundColor: "#f0fdf4", color: "#166534" }}>Community</span>}
-                {question.company && <span style={companyTagStyle}>{question.company}</span>}
-              </div>
-              <h1 style={{ fontSize: "16px", fontWeight: 500, color: "#1a1a1a", lineHeight: 1.6, marginTop: "12px", marginBottom: "16px" }}>
-                {question.text}
-              </h1>
-              <div style={{ height: "1px", backgroundColor: "#e5e5e5", marginBottom: "14px" }} />
-<div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <button type="button" onClick={handleNext} disabled={loading}
-                style={{ backgroundColor: "#ffffff", color: "#534AB7", border: "1px solid #534AB7", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                Next question
-              </button>
-              <button type="button" onClick={handleShuffle} disabled={loading}
-                style={{ backgroundColor: "#ffffff", color: "#1a1a1a", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "6px 12px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                Shuffle
-              </button>
-            </div>
-          </div>
-
-          {/* Community questions appended inline to question bank */}
-          {filteredCommunityAsBank.length > 0 && (
+            {/* Unified question list */}
             <div style={{ border: "1px solid #e5e5e5", borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff", marginBottom: "12px" }}>
-              {filteredCommunityAsBank.map((cq, idx) => (
-                <div key={cq.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px" }}>
+              {paginatedBankQuestions.map((q, idx) => (
+                <div key={q.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "12px 14px" }}>
                     <span style={{ ...badgeStyle, flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
-                      {cq.category}
+                      {q.category}
                     </span>
-                    <span style={{ backgroundColor: "#f0fdf4", color: "#166534", fontSize: "11px", padding: "2px 8px", borderRadius: "20px", fontWeight: 500, flexShrink: 0 }}>
-                      Community
-                    </span>
-                    <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-                      {cq.text}
+                    {q.isCommunity && (
+                      <span style={{ backgroundColor: "#f0fdf4", color: "#166534", fontSize: "11px", padding: "2px 8px", borderRadius: "20px", fontWeight: 500, flexShrink: 0 }}>
+                        Community
+                      </span>
+                    )}
+                    <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", lineHeight: 1.4, minWidth: 0 }}>
+                      {q.text}
                     </span>
                     <button
                       type="button"
-                      onClick={() => { setQuestion(cq); setPracticeStarted(true); scrollToNowPracticing(); resetClarification(); }}
+                      onClick={() => {
+                        setQuestion(q);
+                        setPracticeStarted(true);
+                        scrollToNowPracticing();
+                        resetClarification();
+                        setSearchParams(q.source === "bank" ? { qid: q.id } : { cqid: q.id }, { replace: true });
+                      }}
                       disabled={loading}
-                      style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "4px 10px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+                      style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "5px 12px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
                     >
                       Practice
                     </button>
@@ -851,7 +850,52 @@ const searchCustomResults = useMemo(
                 </div>
               ))}
             </div>
-        )}
+
+            {/* Pagination */}
+            {bankTotalPages > 1 && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", marginBottom: "16px" }}>
+                <button
+                  type="button"
+                  onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+                  disabled={bankCurrentPage === 1}
+                  style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e5e5e5", backgroundColor: "#ffffff", color: bankCurrentPage === 1 ? "#bbb" : "#1a1a1a", fontSize: "14px", cursor: bankCurrentPage === 1 ? "not-allowed" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  ‹
+                </button>
+                {Array.from({ length: bankTotalPages }, (_, i) => i + 1)
+                  .filter((p) => p === 1 || p === bankTotalPages || Math.abs(p - bankCurrentPage) <= 1)
+                  .reduce<(number | "...")[]>((acc, p, i, arr) => {
+                    if (i > 0 && p - (arr[i - 1] as number) > 1) acc.push("...");
+                    acc.push(p);
+                    return acc;
+                  }, [])
+                  .map((p, i) =>
+                    p === "..." ? (
+                      <span key={`ellipsis-${i}`} style={{ fontSize: "13px", color: "#888", padding: "0 4px" }}>…</span>
+                    ) : (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setBankPage(p as number)}
+                        style={{ width: "32px", height: "32px", borderRadius: "8px", border: `1px solid ${bankCurrentPage === p ? "#534AB7" : "#e5e5e5"}`, backgroundColor: bankCurrentPage === p ? "#534AB7" : "#ffffff", color: bankCurrentPage === p ? "#ffffff" : "#1a1a1a", fontSize: "13px", fontWeight: bankCurrentPage === p ? 600 : 400, cursor: "pointer", fontFamily: "inherit" }}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
+                <button
+                  type="button"
+                  onClick={() => setBankPage((p) => Math.min(bankTotalPages, p + 1))}
+                  disabled={bankCurrentPage === bankTotalPages}
+                  style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e5e5e5", backgroundColor: "#ffffff", color: bankCurrentPage === bankTotalPages ? "#bbb" : "#1a1a1a", fontSize: "14px", cursor: bankCurrentPage === bankTotalPages ? "not-allowed" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  ›
+                </button>
+                <span style={{ fontSize: "12px", color: "#888", marginLeft: "8px" }}>
+                  {allBankQuestions.length} questions
+                </span>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ marginBottom: "16px" }}>
