@@ -112,9 +112,9 @@ function Practice() {
   const [mineSort, setMineSort] = useState<MineSort>("newest");
   const [minePage, setMinePage] = useState(1);
   const [bankPage, setBankPage] = useState(1);
-  const BANK_PAGE_SIZE = 10;
+  const BANK_PAGE_SIZE = 5;
   const [expandedMineId, setExpandedMineId] = useState<string | null>(null);
-  const MINE_PAGE_SIZE = 10;
+  const MINE_PAGE_SIZE = 5;
 
   // Clarification phase state
   const [phase, setPhase] = useState<InterviewPhase>("clarification");
