@@ -517,7 +517,7 @@ const handleAddCustom = async (input: {
     [isSearching, searchLower],
   );
 
-  const searchCustomResults = useMemo(
+const searchCustomResults = useMemo(
     () =>
       isSearching
         ? customQuestions.filter((cq) =>
@@ -527,7 +527,17 @@ const handleAddCustom = async (input: {
     [isSearching, searchLower, customQuestions],
   );
 
-  const totalSearchResults = searchBankResults.length + searchCustomResults.length;
+  const searchCommunityResults = useMemo(
+    () =>
+      isSearching
+        ? communityQuestions.filter((cq) =>
+            cq.question_text.toLowerCase().includes(searchLower),
+          )
+        : [],
+    [isSearching, searchLower, communityQuestions],
+  );
+
+  const totalSearchResults = searchBankResults.length + searchCustomResults.length + searchCommunityResults.length;
 
   const handlePracticeBank = (q: Question) => {
     setQuestion(bankToActive(q));
@@ -705,6 +715,7 @@ const handleAddCustom = async (input: {
                   </div>
                 ))}
                 {searchCustomResults.map((cq) => (
+{searchCustomResults.map((cq) => (
                   <div
                     key={`custom-${cq.id}`}
                     style={{
@@ -716,7 +727,39 @@ const handleAddCustom = async (input: {
                       <span style={normalizeCategory(cq.question_type) === "General" ? neutralBadgeStyle : badgeStyle}>
                         {normalizeCategory(cq.question_type)}
                       </span>
-                      <span style={customBadgeStyle}>Custom</span>
+                      <span style={customBadgeStyle}>My question</span>
+                      {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
+                    </div>
+                    <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "10px", marginBottom: "12px" }}>
+                      {cq.question_text}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePracticeCustom(cq)}
+                      disabled={loading}
+                      style={{
+                        backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+                        borderRadius: "8px", padding: "6px 14px",
+                        fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                      }}
+                    >
+                      Practice
+                    </button>
+                  </div>
+                ))}
+                {searchCommunityResults.map((cq) => (
+                  <div
+                    key={`community-${cq.id}`}
+                    style={{
+                      backgroundColor: "#ffffff", border: "1px solid #e5e5e5",
+                      borderRadius: "12px", padding: "14px",
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={normalizeCategory(cq.question_type) === "General" ? neutralBadgeStyle : badgeStyle}>
+                        {normalizeCategory(cq.question_type)}
+                      </span>
+                      <span style={{ ...companyTagStyle, backgroundColor: "#f0fdf4", color: "#166534" }}>Community</span>
                       {cq.company && <span style={companyTagStyle}>{cq.company}</span>}
                     </div>
                     <div style={{ fontSize: "14px", color: "#1a1a1a", lineHeight: 1.5, marginTop: "10px", marginBottom: "12px" }}>
