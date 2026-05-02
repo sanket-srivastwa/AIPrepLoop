@@ -159,12 +159,16 @@ function Practice() {
     })();
   }, [user, companyParam]);
 
-  const handleToggleRecording = () => {
+const handleToggleRecording = () => {
     if (speech.listening) {
       speech.stop();
     } else {
+      // Reset input synchronously before mic starts
       setChatInput("");
-      void speech.start("");
+      // Small delay to ensure state clears before transcript starts writing
+      setTimeout(() => {
+        void speech.start("");
+      }, 50);
     }
   };
 
@@ -412,9 +416,10 @@ function Practice() {
     }
   };
 
-  const handleSendChat = async () => {
+const handleSendChat = async () => {
     const text = chatInput.trim();
     if (!text || chatLoading) return;
+    setChatInput(""); // Clear immediately so mic starts fresh next time
 
     if (phase === "clarification") {
       // Detect natural-language readiness signal
