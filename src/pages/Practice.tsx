@@ -17,7 +17,7 @@ type ChatMsg = { role: "user" | "interviewer"; text: string; phase: ChatPhaseTag
 const READY_REGEX = /\b(i['’]?m ready|ready to answer|let me (start|begin)|i['’]?ll (start|begin)|start my answer|begin my answer|i['’]?m going to (start|begin)|here['’]?s my answer)\b/i;
 
 type Filter = "All" | QuestionCategory;
-type Tab = "bank" | "mine";
+type Tab = "bank" | "mine" | "community";
 
 interface CustomQuestion {
   id: string;
@@ -90,6 +90,7 @@ function Practice() {
   const [company, setCompany] = useState<string>("");
   const [tab, setTab] = useState<Tab>("bank");
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
+  const [communityQuestions, setCommunityQuestions] = useState<CustomQuestion[]>([]);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [prefillQuestion, setPrefillQuestion] = useState("");
@@ -600,6 +601,7 @@ function Practice() {
           {([
             { key: "bank", label: "Question bank" },
             { key: "mine", label: "My questions" },
+            { key: "community", label: "Community" },
           ] as { key: Tab; label: string }[]).map((t) => {
             const active = tab === t.key;
             return (
@@ -737,6 +739,46 @@ function Practice() {
                 Shuffle
               </button>
             </div>
+          </div>
+) : tab === "community" ? (
+          <div style={{ marginBottom: "16px" }}>
+            <div style={{ fontSize: "13px", color: "#666", marginBottom: "12px" }}>
+              {communityQuestions.length} questions shared by the community
+            </div>
+            {communityQuestions.length === 0 ? (
+              <div style={{
+                border: "1px dashed #e5e5e5", borderRadius: "12px",
+                padding: "24px", textAlign: "center", color: "#666", fontSize: "14px",
+              }}>
+                No community questions yet. Be the first to share one!
+              </div>
+            ) : (
+              <div style={{ border: "1px solid #e5e5e5", borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff" }}>
+                {communityQuestions
+                  .filter(cq => filter === "All" || normalizeCategory(cq.question_type) === filter)
+                  .slice(0, 50)
+                  .map((cq, idx, arr) => (
+                  <div key={cq.id} style={{ borderTop: idx === 0 ? "none" : "1px solid #f0f0f0" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 12px" }}>
+                      <span style={{ ...badgeStyle, flexShrink: 0, fontSize: "11px", padding: "2px 8px" }}>
+                        {normalizeCategory(cq.question_type)}
+                      </span>
+                      <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                        {cq.question_text}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handlePracticeCustom(cq)}
+                        disabled={loading}
+                        style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "4px 10px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+                      >
+                        Practice
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ marginBottom: "16px" }}>
