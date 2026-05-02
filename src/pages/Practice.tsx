@@ -1185,6 +1185,11 @@ function UnifiedChat({
   micListening, micSupported, onToggleMic,
 }: UnifiedChatProps) {
   const isAnswering = phase === "answering";
+  const chatBottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chat, loading, submitting]);
   const disabled = loading || submitting;
   const canSend = !disabled && input.trim().length > 0;
   const placeholder = isAnswering
@@ -1243,7 +1248,7 @@ function UnifiedChat({
             )}
           </div>
         ))}
-        {loading && (
+      {loading && (
           <div style={{
             alignSelf: "flex-start", fontSize: "12px", color: "#888",
             padding: "4px 8px",
@@ -1259,6 +1264,7 @@ function UnifiedChat({
             Generating feedback…
           </div>
         )}
+        <div ref={chatBottomRef} />
       </div>
 
       {error && (
