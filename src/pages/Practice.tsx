@@ -160,8 +160,12 @@ function Practice() {
   }, [user, companyParam]);
 
   const handleToggleRecording = () => {
-    if (speech.listening) speech.stop();
-    else void speech.start(chatInput);
+    if (speech.listening) {
+      speech.stop();
+    } else {
+      setChatInput("");
+      void speech.start("");
+    }
   };
 
   useEffect(() => {
