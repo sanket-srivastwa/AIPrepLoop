@@ -1122,21 +1122,37 @@ const searchCustomResults = useMemo(
           </div>
         )}
 
-        <UnifiedChat
-          phase={phase}
-          chat={chat}
-          input={chatInput}
-          onInputChange={setChatInput}
-          onSend={handleSendChat}
-          loading={chatLoading}
-          submitting={loading}
-          error={chatError || error}
-          onStartAnswer={handleStartAnswer}
-          showStartAnswer={phase === "clarification" && userClarifyCount >= 1}
-          micListening={speech.listening}
-          micSupported={speech.supported}
-          onToggleMic={handleToggleRecording}
-        />
+        {practiceStarted ? (
+          <UnifiedChat
+            phase={phase}
+            chat={chat}
+            input={chatInput}
+            onInputChange={setChatInput}
+            onSend={handleSendChat}
+            loading={chatLoading}
+            submitting={loading}
+            error={chatError || error}
+            onStartAnswer={handleStartAnswer}
+            showStartAnswer={phase === "clarification" && userClarifyCount >= 1}
+            micListening={speech.listening}
+            micSupported={speech.supported}
+            onToggleMic={handleToggleRecording}
+          />
+        ) : (
+          <div style={{
+            border: "1px dashed #e5e5e5", borderRadius: "12px",
+            padding: "32px 24px", textAlign: "center",
+            backgroundColor: "#fafafa",
+          }}>
+            <div style={{ fontSize: "24px", marginBottom: "12px" }}>☝️</div>
+            <div style={{ fontSize: "14px", fontWeight: 500, color: "#1a1a1a", marginBottom: "6px" }}>
+              Pick a question to start
+            </div>
+            <div style={{ fontSize: "13px", color: "#888", lineHeight: 1.5 }}>
+              Choose any question from the list above and click Practice to begin your session.
+            </div>
+          </div>
+        )}
       </div>
       <AddCustomQuestionModal
         open={addModalOpen}
