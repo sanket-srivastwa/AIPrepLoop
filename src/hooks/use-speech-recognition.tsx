@@ -61,10 +61,14 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
     setSupported(isSpeechRecognitionSupported());
   }, []);
 
-  const stop = useCallback(() => {
+const stop = useCallback(() => {
     sessionIdRef.current += 1; // invalidate current session
     const r = recognitionRef.current;
     if (r) {
+      // Null out handlers FIRST so no late-firing events get through
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
       try { r.stop(); } catch { /* ignore */ }
       recognitionRef.current = null;
     }
@@ -78,8 +82,11 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
       return;
     }
 
-    // Stop any existing session first
+  // Stop any existing session first — null handlers before stopping
     if (recognitionRef.current) {
+      recognitionRef.current.onresult = null;
+      recognitionRef.current.onerror = null;
+      recognitionRef.current.onend = null;
       try { recognitionRef.current.stop(); } catch { /* ignore */ }
       recognitionRef.current = null;
     }
