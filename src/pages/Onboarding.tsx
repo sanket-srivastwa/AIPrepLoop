@@ -1,12 +1,30 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { newInterviewId } from "@/lib/interviews";
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const { session, loading, isAnonymous } = useAuth();
   const [date, setDate] = useState("");
   const [company, setCompany] = useState("");
+
+  useEffect(() => {
+    if (loading) return;
+    // Redirect unauthenticated or anonymous users away from onboarding
+    if (!session || isAnonymous) {
+      navigate("/auth", { replace: true });
+    }
+  }, [session, loading, isAnonymous, navigate]);
+
+  if (loading || !session || isAnonymous) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter, system-ui, sans-serif", color: "#534AB7", fontSize: "14px" }}>
+        Loading…
+      </div>
+    );
+  }
 
   const handleStart = async () => {
     try {
