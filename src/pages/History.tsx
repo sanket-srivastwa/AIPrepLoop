@@ -3,9 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { HomeButton } from "@/components/HomeButton";
 import { supabase } from "@/integrations/supabase/client";
-import { RequireAuth } from "@/components/RequireAuth";
 import { parseInterviews } from "@/lib/interviews";
-import { SaveProgressBanner } from "@/components/SaveProgressBanner";
 import { useAuth } from "@/hooks/use-auth";
 
 type Dimensions = {
@@ -80,7 +78,6 @@ export default function HistoryPage() {
 function History() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saved, setSaved] = useState(false);
   const { session, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<string>(ALL);
   const [activeCompanyKeys, setActiveCompanyKeys] = useState<Set<string> | null>(null);
@@ -114,9 +111,6 @@ function History() {
     return () => { cancelled = true; };
   }, []);
 
-  // Sessions whose company is still an active target (or have no company at all).
-  // When a user removes a company from their targets, its sessions are hidden everywhere
-  // but kept in the DB — re-adding the company brings them back.
   const visibleSessions = useMemo(() => {
     if (!activeCompanyKeys) return sessions;
     return sessions.filter((s) => {
@@ -126,9 +120,8 @@ function History() {
     });
   }, [sessions, activeCompanyKeys]);
 
-  // Tabs: All + each unique company present in sessions
   const companyTabs = useMemo(() => {
-    const seen = new Map<string, string>(); // key -> display name
+    const seen = new Map<string, string>();
     for (const s of visibleSessions) {
       const k = companyKey(s.company);
       if (!seen.has(k)) seen.set(k, companyDisplay(s.company));
@@ -136,19 +129,16 @@ function History() {
     return Array.from(seen.entries()).map(([key, name]) => ({ key, name }));
   }, [visibleSessions]);
 
-  // If the active tab is no longer in the list (e.g. company was just removed), reset to All.
   useEffect(() => {
     if (activeTab === ALL) return;
     if (!companyTabs.some((t) => t.key === activeTab)) setActiveTab(ALL);
   }, [companyTabs, activeTab]);
 
-  // Filtered sessions for the active tab (most recent first, original order)
   const filteredSessions = useMemo(() => {
     if (activeTab === ALL) return visibleSessions;
     return visibleSessions.filter((s) => companyKey(s.company) === activeTab);
   }, [visibleSessions, activeTab]);
 
-  // Stats for the selected scope
   const stats = useMemo(() => {
     const list = filteredSessions;
     if (!list.length) return { count: 0, avg: 0, best: 0 };
@@ -157,14 +147,12 @@ function History() {
     return { count: list.length, avg: Math.round(sum / list.length), best };
   }, [filteredSessions]);
 
-  // Focus areas grouped by question type for the selected scope
   const focusAreas = useMemo(() => {
     const sums: Record<string, { sum: number; n: number; label: string }> = {};
     for (const s of filteredSessions) {
       const raw = (s.question_type ?? "").trim();
       if (!raw) continue;
       const k = raw.toLowerCase();
-      // Title-case the type (e.g. "product sense" -> "Product Sense")
       const pretty = raw
         .split(/\s+/)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
@@ -182,17 +170,14 @@ function History() {
     return arr;
   }, [filteredSessions]);
 
-  // Trend lines: per-company series of last-10 scores in chronological order
   const trendByCompany = useMemo(() => {
     const map = new Map<string, { name: string; scores: number[] }>();
-    // sessions are most-recent-first; reverse for chronological
     const chrono = [...visibleSessions].reverse();
     for (const s of chrono) {
       const k = companyKey(s.company);
       if (!map.has(k)) map.set(k, { name: companyDisplay(s.company), scores: [] });
       map.get(k)!.scores.push(s.overall_score);
     }
-    // keep last 10 of each
     for (const v of map.values()) v.scores = v.scores.slice(-10);
     return map;
   }, [visibleSessions]);
@@ -225,7 +210,8 @@ function History() {
     ? null
     : companyTabs.find((t) => t.key === activeTab)?.name ?? null;
 
-if (!authLoading && !session?.user?.email) {
+  // Anonymous gate — shown inside the component, not at module level
+  if (!authLoading && !session?.user?.email) {
     return (
       <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px" }}>
         <div style={{ maxWidth: "400px", width: "100%", textAlign: "center" }}>
@@ -266,27 +252,6 @@ if (!authLoading && !session?.user?.email) {
           <div style={{ textAlign: "center", color: "#1a1a1a", fontSize: "15px", fontWeight: 500 }}>Your sessions</div>
           <div />
         </div>
-
-        {/* Save progress banner for anonymous users */}
-        {isAnonymous && !saved && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ border: "2px solid #534AB7", borderRadius: "12px", padding: "20px", backgroundColor: "#fafafa" }}>
-              <div style={{ fontSize: "16px", fontWeight: 600, color: "#1a1a1a", marginBottom: "6px" }}>
-                🔒 Your sessions aren't saved yet
-              </div>
-              <p style={{ fontSize: "13px", color: "#666", lineHeight: 1.6, margin: "0 0 16px" }}>
-                Create a free account to permanently save your practice history, track your progress over time, and get interview countdown reminders. Takes 30 seconds.
-              </p>
-              <SaveProgressBanner onSaved={() => setSaved(true)} />
-            </div>
-          </div>
-        )}
-        {saved && (
-          <div style={{ border: "1px solid #d1fae5", borderRadius: "12px", padding: "16px", backgroundColor: "#f0fdf4", textAlign: "center", marginBottom: "20px" }}>
-            <div style={{ fontSize: "20px", marginBottom: "6px" }}>✅</div>
-            <div style={{ fontSize: "14px", fontWeight: 500, color: "#065f46" }}>Account created! Your history is now saved permanently.</div>
-          </div>
-        )}
 
         {/* Section 1 — Company tabs */}
         {!loading && visibleSessions.length > 0 && (
@@ -489,8 +454,6 @@ const cardStyle: React.CSSProperties = {
   padding: "20px",
   marginBottom: "16px",
 };
-
-// --- Charts ---
 
 const CHART_W = 280;
 const CHART_H = 80;
