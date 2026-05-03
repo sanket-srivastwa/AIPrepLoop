@@ -25,5 +25,7 @@ export function useAuth() {
     };
   }, []);
 
-  return { session, user, loading };
+  const isAnonymous = user?.is_anonymous === true;
+
+  return { session, user, loading, isAnonymous };
 }
