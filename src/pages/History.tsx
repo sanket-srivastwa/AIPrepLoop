@@ -74,11 +74,7 @@ function companyDisplay(c: string | null): string {
 }
 
 export default function HistoryPage() {
-  return (
-    <RequireAuth>
-      <History />
-    </RequireAuth>
-  );
+  return <History />;
 }
 
 function History() {
@@ -228,6 +224,39 @@ function History() {
   const scopeLabel = activeTab === ALL
     ? null
     : companyTabs.find((t) => t.key === activeTab)?.name ?? null;
+
+if (!loading && isAnonymous) {
+    return (
+      <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px" }}>
+        <div style={{ maxWidth: "400px", width: "100%", textAlign: "center" }}>
+          <div style={{ fontSize: "40px", marginBottom: "16px" }}>📊</div>
+          <h1 style={{ fontSize: "22px", fontWeight: 600, color: "#1a1a1a", margin: "0 0 8px" }}>
+            Your practice history lives here
+          </h1>
+          <p style={{ fontSize: "14px", color: "#666", lineHeight: 1.6, margin: "0 0 24px" }}>
+            Create a free account to save your sessions, track your scores over time, and see exactly where you're improving — so you walk into your interview knowing you're ready.
+          </p>
+          <a href="/auth" style={{ display: "block", width: "100%", height: "48px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", fontSize: "15px", fontWeight: 500, textDecoration: "none", lineHeight: "48px", marginBottom: "12px" }}>
+            Create free account →
+          </a>
+          <a href="/auth?mode=signin" style={{ display: "block", width: "100%", height: "44px", backgroundColor: "#ffffff", border: "1px solid #e5e5e5", color: "#1a1a1a", borderRadius: "8px", fontSize: "14px", fontWeight: 500, textDecoration: "none", lineHeight: "44px" }}>
+            Already have an account? Sign in
+          </a>
+          <div style={{ marginTop: "24px", padding: "16px", backgroundColor: "#fafafa", borderRadius: "8px", border: "1px solid #e5e5e5" }}>
+            <div style={{ fontSize: "12px", color: "#888", marginBottom: "8px", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.04em" }}>What you'll unlock</div>
+            {["Full session history with scores", "Progress trends across categories", "Interview countdown tracking", "Practice nudge reminders"].map((item) => (
+              <div key={item} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#444", marginBottom: "6px" }}>
+                <span style={{ color: "#534AB7", fontWeight: 600 }}>✓</span> {item}
+              </div>
+            ))}
+          </div>
+          <a href="/practice" style={{ display: "block", marginTop: "16px", fontSize: "13px", color: "#888", textDecoration: "none" }}>
+            ← Back to practice
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="min-h-screen">
