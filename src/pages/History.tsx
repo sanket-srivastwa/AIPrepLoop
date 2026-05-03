@@ -5,6 +5,8 @@ import { HomeButton } from "@/components/HomeButton";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { parseInterviews } from "@/lib/interviews";
+import { SaveProgressBanner } from "@/components/SaveProgressBanner";
+import { useAuth } from "@/hooks/use-auth";
 
 type Dimensions = {
   structure?: { score: number };
@@ -82,6 +84,8 @@ export default function HistoryPage() {
 function History() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saved, setSaved] = useState(false);
+  const { isAnonymous } = useAuth();
   const [activeTab, setActiveTab] = useState<string>(ALL);
   const [activeCompanyKeys, setActiveCompanyKeys] = useState<Set<string> | null>(null);
 
@@ -233,6 +237,27 @@ function History() {
           <div style={{ textAlign: "center", color: "#1a1a1a", fontSize: "15px", fontWeight: 500 }}>Your sessions</div>
           <div />
         </div>
+
+        {/* Save progress banner for anonymous users */}
+        {isAnonymous && !saved && (
+          <div style={{ marginBottom: "20px" }}>
+            <div style={{ border: "2px solid #534AB7", borderRadius: "12px", padding: "20px", backgroundColor: "#fafafa" }}>
+              <div style={{ fontSize: "16px", fontWeight: 600, color: "#1a1a1a", marginBottom: "6px" }}>
+                🔒 Your sessions aren't saved yet
+              </div>
+              <p style={{ fontSize: "13px", color: "#666", lineHeight: 1.6, margin: "0 0 16px" }}>
+                Create a free account to permanently save your practice history, track your progress over time, and get interview countdown reminders. Takes 30 seconds.
+              </p>
+              <SaveProgressBanner onSaved={() => setSaved(true)} />
+            </div>
+          </div>
+        )}
+        {saved && (
+          <div style={{ border: "1px solid #d1fae5", borderRadius: "12px", padding: "16px", backgroundColor: "#f0fdf4", textAlign: "center", marginBottom: "20px" }}>
+            <div style={{ fontSize: "20px", marginBottom: "6px" }}>✅</div>
+            <div style={{ fontSize: "14px", fontWeight: 500, color: "#065f46" }}>Account created! Your history is now saved permanently.</div>
+          </div>
+        )}
 
         {/* Section 1 — Company tabs */}
         {!loading && visibleSessions.length > 0 && (
