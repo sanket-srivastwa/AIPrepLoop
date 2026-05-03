@@ -13,8 +13,7 @@ export default function Auth() {
 
 useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      // Only redirect real (non-anonymous) users
-      if (data.session && !data.session.user.is_anonymous) {
+      if (data.session && data.session.user.email) {
         navigate("/dashboard");
       }
     });
