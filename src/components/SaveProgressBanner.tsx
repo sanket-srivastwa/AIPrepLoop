@@ -40,20 +40,25 @@ const handleSave = async () => {
 
       const newUserId = signUpData.user?.id;
 
-      // Sign in immediately with new credentials
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (signInError) throw signInError;
-
-      // Migrate anonymous sessions to new account
+  // Migrate anonymous sessions BEFORE signing in with new account
       if (anonId && newUserId && anonId !== newUserId) {
         await supabase
           .from("sessions")
           .update({ user_id: newUserId })
           .eq("user_id", anonId);
+
+        await supabase
+          .from("custom_questions")
+          .update({ user_id: newUserId })
+          .eq("user_id", anonId);
       }
+
+      // Sign in with new credentials after migration
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) throw signInError;
 
       // Set nudge preference
       if (newUserId) {
