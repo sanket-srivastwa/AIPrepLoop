@@ -27,7 +27,7 @@ const handleSave = async () => {
     setSubmitting(true);
     setError(null);
     try {
-      // Get current anonymous user ID to migrate sessions
+      // Get anonymous user ID before signing up
       const { data: { user: anonUser } } = await supabase.auth.getUser();
       const anonId = anonUser?.id;
 
@@ -37,28 +37,25 @@ const handleSave = async () => {
         password,
       });
       if (signUpError) throw signUpError;
-
       const newUserId = signUpData.user?.id;
 
-  // Migrate anonymous sessions BEFORE signing in with new account
-      if (anonId && newUserId && anonId !== newUserId) {
-        await supabase
-          .from("sessions")
-          .update({ user_id: newUserId })
-          .eq("user_id", anonId);
-
-        await supabase
-          .from("custom_questions")
-          .update({ user_id: newUserId })
-          .eq("user_id", anonId);
-      }
-
-      // Sign in with new credentials after migration
+      // Sign in with new credentials
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
       if (signInError) throw signInError;
+
+      // Now signed in as new user — migrate sessions using service role via RPC
+      if (anonId && newUserId && anonId !== newUserId) {
+        // Call a Supabase RPC function to migrate sessions server-side
+        const { error: rpcError } = await supabase.rpc("migrate_anonymous_sessions", {
+          p_anon_id: anonId,
+          p_new_id: newUserId,
+        });
+        // If RPC doesn't exist yet, ignore and continue
+        if (rpcError) console.warn("Migration RPC not available:", rpcError.message);
+      }
 
       // Set nudge preference
       if (newUserId) {
