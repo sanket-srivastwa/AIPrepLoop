@@ -20,9 +20,12 @@ export default function Index() {
       } else {
         navigate("/onboarding", { replace: true });
       }
-  } else {
-      // No session at all → go to auth page
-      navigate("/auth", { replace: true });
+    } else {
+      // No session at all → sign in anonymously then go to onboarding
+      supabase.auth.signInAnonymously().then(() => {
+        localStorage.removeItem("pmcoach.onboardingSeen");
+        navigate("/onboarding", { replace: true });
+      });
     }
   }, [user, loading, navigate]);
 
