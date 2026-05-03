@@ -4,6 +4,8 @@ import { Flame, Sparkles, ChevronDown, Home, RotateCcw, History } from "lucide-r
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { HomeButton } from "@/components/HomeButton";
+import { SaveProgressBanner } from "@/components/SaveProgressBanner";
+import { useAuth } from "@/hooks/use-auth";
 
 export type Feedback = {
   overall_score: number;
@@ -44,6 +46,8 @@ export default function FeedbackPage() {
 function FeedbackView() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { isAnonymous } = useAuth();
+  const [saved, setSaved] = useState(false);
   const id = params.get("id") ?? undefined;
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [company, setCompany] = useState<string>("");
@@ -199,6 +203,18 @@ function FeedbackView() {
             );
           })}
         </div>
+
+{/* Save progress banner for anonymous users */}
+        {isAnonymous && !saved && (
+          <SaveProgressBanner onSaved={() => setSaved(true)} />
+        )}
+        {saved && (
+          <div style={{ border: "1px solid #d1fae5", borderRadius: "12px", padding: "16px", backgroundColor: "#f0fdf4", textAlign: "center", marginTop: "16px" }}>
+            <div style={{ fontSize: "20px", marginBottom: "6px" }}>✅</div>
+            <div style={{ fontSize: "14px", fontWeight: 500, color: "#065f46" }}>Progress saved!</div>
+            <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>Check your email to verify your account.</div>
+          </div>
+        )}
 
 {/* Primary — Retry same question */}
         <button
