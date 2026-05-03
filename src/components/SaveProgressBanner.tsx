@@ -44,10 +44,11 @@ const handleSave = async () => {
       console.log("MIGRATION DEBUG - will migrate:", !!(anonId && newUserId && anonId !== newUserId));
 
       if (anonId && newUserId && anonId !== newUserId) {
-        const { data: migrateData, error: migrateError } = await supabase.functions.invoke("generate-feedback", {
-          body: { mode: "migrate", anon_id: anonId, new_id: newUserId },
+        const { error: migrateError } = await supabase.rpc("migrate_anonymous_sessions", {
+          p_anon_id: anonId,
+          p_new_id: newUserId,
         });
-        console.log("MIGRATION DEBUG - migrate result:", JSON.stringify({ data: migrateData, error: migrateError?.message }));
+        console.log("MIGRATION DEBUG - rpc result:", migrateError?.message ?? "success");
       } else {
         console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
