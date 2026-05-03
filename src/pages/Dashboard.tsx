@@ -154,11 +154,10 @@ function Dashboard() {
   };
 
   const handleSignOut = async () => {
-    // Clear all local state before signing out
     localStorage.removeItem("pmcoach.onboardingSeen");
     localStorage.removeItem("pmcoach.practiceCompany");
     await supabase.auth.signOut();
-    navigate("/auth", { replace: true });
+    navigate("/", { replace: true });
   };
 
   const handleAdd = async (company: string, interview_date: string) => {
@@ -258,9 +257,9 @@ const removeInterview = async (id: string) => {
               PM Interview Coach
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
+          {user?.email && <button
+                type="button"
+                onClick={handleSignOut}
             aria-label="Sign out"
             style={{
               width: "32px", height: "32px", borderRadius: "50%",
@@ -269,7 +268,7 @@ const removeInterview = async (id: string) => {
             }}
           >
             <LogOut size={14} />
-          </button>
+          </button>}
         </div>
 
         {/* My Interviews */}
