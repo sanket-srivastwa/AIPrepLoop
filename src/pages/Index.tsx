@@ -9,19 +9,19 @@ export default function Index() {
 
   useEffect(() => {
     if (loading) return;
-    if (user && !user.is_anonymous) {
-      // Signed-in real user → dashboard
+    if (user && user.email) {
+      // Real signed-in user → dashboard
       navigate("/dashboard", { replace: true });
-    } else if (user && user.is_anonymous) {
-      // Already anonymous — check if they've seen onboarding
+    } else if (user && !user.email) {
+      // Anonymous user — check if they've seen onboarding
       const seen = localStorage.getItem("pmcoach.onboardingSeen");
       if (seen) {
-        navigate("/practice", { replace: true });
+        navigate("/dashboard", { replace: true });
       } else {
         navigate("/onboarding", { replace: true });
       }
     } else {
-      // No session at all → sign in anonymously then go to onboarding
+      // No session at all → sign in anonymously then onboarding
       supabase.auth.signInAnonymously().then(() => {
         localStorage.removeItem("pmcoach.onboardingSeen");
         navigate("/onboarding", { replace: true });
