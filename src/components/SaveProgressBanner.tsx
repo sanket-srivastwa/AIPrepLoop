@@ -19,7 +19,7 @@ export function SaveProgressBanner({ onSaved }: Props) {
     setError(null);
   };
 
-  const handleSave = async () => {
+const handleSave = async () => {
     if (!password || password.length < 6) {
       setError("Password must be at least 6 characters");
       return;
@@ -27,11 +27,11 @@ export function SaveProgressBanner({ onSaved }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      // Step 1 — Capture anonymous user ID BEFORE anything else changes
+      // Step 1 — Capture anonymous user ID BEFORE anything changes
       const { data: { user: anonUser } } = await supabase.auth.getUser();
       const anonId = anonUser?.id;
 
-      // Step 2 — Sign up new permanent account (does NOT change active session yet)
+      // Step 2 — Create permanent account
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -39,30 +39,20 @@ export function SaveProgressBanner({ onSaved }: Props) {
       if (signUpError) throw signUpError;
       const newUserId = signUpData.user?.id;
 
-      // Step 3 — Migrate sessions NOW, while anonymous session is still active
-      // The anonymous user owns these rows so RLS allows the update
-      if (anonId && newUserId && anonId !== newUserId) {
-        const { error: sessError } = await supabase
-          .from("sessions")
-          .update({ user_id: newUserId })
-          .eq("user_id", anonId);
-
-        if (sessError) console.warn("Session migration failed:", sessError.message);
-
-        const { error: qError } = await supabase
-          .from("custom_questions")
-          .update({ user_id: newUserId })
-          .eq("user_id", anonId);
-
-        if (qError) console.warn("Question migration failed:", qError.message);
-      }
-
-      // Step 4 — Now sign in with new credentials (session switches here)
+      // Step 3 — Sign in (session switches to new user here)
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
       if (signInError) throw signInError;
+
+      // Step 4 — Call edge function to migrate sessions server-side (bypasses RLS)
+      if (anonId && newUserId && anonId !== newUserId) {
+        const { error: migrateError } = await supabase.functions.invoke("generate-feedback", {
+          body: { mode: "migrate", anon_id: anonId, new_id: newUserId },
+        });
+        if (migrateError) console.warn("Migration error:", migrateError.message);
+      }
 
       onSaved();
     } catch (e) {
