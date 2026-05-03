@@ -37,14 +37,19 @@ const handleSave = async () => {
         password,
       });
       if (signUpError) throw signUpError;
-      const newUserId = signUpData.user?.id;
 
       // Step 3 — Sign in (session switches to new user here)
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
       if (signInError) throw signInError;
+
+      // Extract newUserId from either signup or signin response — Supabase varies by config
+      const newUserId =
+        signUpData.user?.id ??
+        signUpData.session?.user?.id ??
+        signInData.user?.id;
 
       // Step 4 — Call edge function to migrate sessions server-side (bypasses RLS)
       if (anonId && newUserId && anonId !== newUserId) {
