@@ -83,6 +83,7 @@ function History() {
   const [activeCompanyKeys, setActiveCompanyKeys] = useState<Set<string> | null>(null);
 
   useEffect(() => {
+    if (!session?.user?.id) return;
     let cancelled = false;
     (async () => {
       const [{ data: sessData }, { data: { user } }] = await Promise.all([
@@ -109,7 +110,7 @@ function History() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [session?.user?.id]);
 
   const visibleSessions = useMemo(() => {
     if (!activeCompanyKeys) return sessions;
