@@ -10,15 +10,16 @@ export default function Onboarding() {
   const [date, setDate] = useState("");
   const [company, setCompany] = useState("");
 
-  useEffect(() => {
+useEffect(() => {
     if (loading) return;
-    // Redirect unauthenticated or anonymous users away from onboarding
-    if (!session || isAnonymous) {
+    // Only block if there is genuinely no session at all
+    // Anonymous sessions are allowed — they are new visitors
+    if (!session) {
       navigate("/auth", { replace: true });
     }
-  }, [session, loading, isAnonymous, navigate]);
+  }, [session, loading, navigate]);
 
-  if (loading || !session || isAnonymous) {
+  if (loading || !session) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter, system-ui, sans-serif", color: "#534AB7", fontSize: "14px" }}>
         Loading…
