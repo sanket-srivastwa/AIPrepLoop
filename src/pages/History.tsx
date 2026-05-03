@@ -80,7 +80,6 @@ function History() {
   const [loading, setLoading] = useState(true);
   const { session, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<string>(ALL);
-  const [activeCompanyKeys, setActiveCompanyKeys] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -94,32 +93,16 @@ function History() {
           .limit(100),
         supabase.auth.getUser(),
       ]);
-      let activeKeys: Set<string> | null = null;
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("interviews")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        const ivs = parseInterviews(profile?.interviews).filter((i) => i.status === "active");
-        activeKeys = new Set(ivs.map((i) => i.company.trim().toLowerCase()));
-      }
       if (cancelled) return;
       if (sessData) setSessions(sessData as unknown as SessionRow[]);
-      setActiveCompanyKeys(activeKeys);
       setLoading(false);
     })();
     return () => { cancelled = true; };
   }, [session?.user?.id]);
 
   const visibleSessions = useMemo(() => {
-    if (!activeCompanyKeys) return sessions;
-    return sessions.filter((s) => {
-      const k = companyKey(s.company);
-      if (k === GENERAL) return true;
-      return activeCompanyKeys.has(k);
-    });
-  }, [sessions, activeCompanyKeys]);
+    return sessions;
+  }, [sessions]);
 
   const companyTabs = useMemo(() => {
     const seen = new Map<string, string>();
