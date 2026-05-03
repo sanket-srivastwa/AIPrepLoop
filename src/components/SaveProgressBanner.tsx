@@ -27,40 +27,34 @@ const handleSave = async () => {
     setSubmitting(true);
     setError(null);
     try {
-      // Step 1 — Capture anonymous user ID BEFORE anything changes
       const { data: { user: anonUser } } = await supabase.auth.getUser();
       const anonId = anonUser?.id;
+      console.log("MIGRATION DEBUG - anonId:", anonId);
 
-      // Step 2 — Create permanent account
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-      });
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
+      console.log("MIGRATION DEBUG - signUp result:", JSON.stringify({ user: signUpData?.user?.id, session: signUpData?.session?.user?.id, error: signUpError?.message }));
       if (signUpError) throw signUpError;
 
-      // Step 3 — Sign in (session switches to new user here)
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      console.log("MIGRATION DEBUG - signIn result:", JSON.stringify({ user: signInData?.user?.id, error: signInError?.message }));
       if (signInError) throw signInError;
 
-      // Extract newUserId from either signup or signin response — Supabase varies by config
-      const newUserId =
-        signUpData.user?.id ??
-        signUpData.session?.user?.id ??
-        signInData.user?.id;
+      const newUserId = signUpData.user?.id ?? signUpData.session?.user?.id ?? signInData.user?.id;
+      console.log("MIGRATION DEBUG - newUserId:", newUserId);
+      console.log("MIGRATION DEBUG - will migrate:", !!(anonId && newUserId && anonId !== newUserId));
 
-      // Step 4 — Call edge function to migrate sessions server-side (bypasses RLS)
       if (anonId && newUserId && anonId !== newUserId) {
-        const { error: migrateError } = await supabase.functions.invoke("generate-feedback", {
+        const { data: migrateData, error: migrateError } = await supabase.functions.invoke("generate-feedback", {
           body: { mode: "migrate", anon_id: anonId, new_id: newUserId },
         });
-        if (migrateError) console.warn("Migration error:", migrateError.message);
+        console.log("MIGRATION DEBUG - migrate result:", JSON.stringify({ data: migrateData, error: migrateError?.message }));
+      } else {
+        console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
 
       onSaved();
     } catch (e) {
+      console.log("MIGRATION DEBUG - caught error:", e instanceof Error ? e.message : e);
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
       setSubmitting(false);
