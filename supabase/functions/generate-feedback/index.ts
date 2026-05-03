@@ -73,10 +73,12 @@ try {
       global: { headers: { Authorization: authHeader } },
     });
 
+    // ---- Read body once, use for both migration check and normal flow ----
+    const body = await req.json().catch(() => ({}));
+
     // ---- Migration mode (bypasses RLS using service role) ----
-    const bodyPeek = await req.clone().json().catch(() => ({}));
-    if (bodyPeek?.mode === "migrate") {
-      const { anon_id, new_id } = bodyPeek;
+    if (body?.mode === "migrate") {
+      const { anon_id, new_id } = body;
       if (!anon_id || !new_id) {
         return new Response(JSON.stringify({ error: "Missing anon_id or new_id" }), {
           status: 400,
@@ -104,7 +106,6 @@ try {
     }
     const userId = claimsData.claims.sub as string;
 
-    const body = await req.json();
     const { mode, question_text, user_answer, company, clarification_history } = body ?? {};
     let question_type = body?.question_type;
     const isClarify = mode === "clarify";
