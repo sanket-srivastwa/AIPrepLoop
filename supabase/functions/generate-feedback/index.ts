@@ -95,16 +95,16 @@ try {
       });
     }
 
-    const token = authHeader.replace(/^Bearer\s+/i, "");
-    const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims(token);
-    if (claimsErr || !claimsData?.claims?.sub) {
-      console.error("Auth failed:", claimsErr);
+    // Get user from the JWT — works for both anonymous and permanent users
+    const { data: { user }, error: userErr } = await supabase.auth.getUser();
+    if (userErr || !user?.id) {
+      console.error("Auth failed:", userErr);
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const userId = claimsData.claims.sub as string;
+    const userId = user.id;
 
     const { mode, question_text, user_answer, company, clarification_history } = body ?? {};
     let question_type = body?.question_type;
