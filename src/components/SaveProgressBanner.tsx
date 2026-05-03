@@ -57,13 +57,8 @@ const handleSave = async () => {
         if (rpcError) console.warn("Migration RPC not available:", rpcError.message);
       }
 
-      // Set nudge preference
-      if (newUserId) {
-        await supabase
-          .from("profiles")
-          .update({ email_nudges_enabled: nudge })
-          .eq("user_id", newUserId);
-      }
+      // Note: nudge preference would be saved here if the profiles table had that column
+      void nudge;
 
       onSaved();
     } catch (e) {

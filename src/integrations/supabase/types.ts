@@ -145,7 +145,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      migrate_anonymous_sessions: {
+        Args: { p_anon_id: string; p_new_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
