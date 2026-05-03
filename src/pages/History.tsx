@@ -81,7 +81,7 @@ function History() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
-  const { isAnonymous, session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<string>(ALL);
   const [activeCompanyKeys, setActiveCompanyKeys] = useState<Set<string> | null>(null);
 
@@ -225,7 +225,7 @@ function History() {
     ? null
     : companyTabs.find((t) => t.key === activeTab)?.name ?? null;
 
-if (!loading && (!session || session.user.is_anonymous)) {
+if (!authLoading && !session?.user?.email) {
     return (
       <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px" }}>
         <div style={{ maxWidth: "400px", width: "100%", textAlign: "center" }}>
