@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  try {
+try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -72,6 +72,26 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseAnon, {
       global: { headers: { Authorization: authHeader } },
     });
+
+    // ---- Migration mode (bypasses RLS using service role) ----
+    const bodyPeek = await req.clone().json().catch(() => ({}));
+    if (bodyPeek?.mode === "migrate") {
+      const { anon_id, new_id } = bodyPeek;
+      if (!anon_id || !new_id) {
+        return new Response(JSON.stringify({ error: "Missing anon_id or new_id" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const adminClient = createClient(supabaseUrl, serviceRoleKey);
+      await adminClient.from("sessions").update({ user_id: new_id }).eq("user_id", anon_id);
+      await adminClient.from("custom_questions").update({ user_id: new_id }).eq("user_id", anon_id);
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const token = authHeader.replace(/^Bearer\s+/i, "");
     const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims(token);
