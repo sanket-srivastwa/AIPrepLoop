@@ -154,8 +154,11 @@ function Dashboard() {
   };
 
   const handleSignOut = async () => {
+    // Clear all local state before signing out
+    localStorage.removeItem("pmcoach.onboardingSeen");
+    localStorage.removeItem("pmcoach.practiceCompany");
     await supabase.auth.signOut();
-    navigate("/auth");
+    navigate("/auth", { replace: true });
   };
 
   const handleAdd = async (company: string, interview_date: string) => {
