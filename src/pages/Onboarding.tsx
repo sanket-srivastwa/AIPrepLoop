@@ -10,19 +10,19 @@ export default function Onboarding() {
   const [date, setDate] = useState("");
   const [company, setCompany] = useState("");
 
-useEffect(() => {
+  useEffect(() => {
     if (loading) return;
-    // Real logged-in users don't need onboarding
-    if (session && !session.user.is_anonymous) {
+    // Real signed-in users go straight to dashboard
+    if (session && session.user.email) {
       navigate("/dashboard", { replace: true });
     }
-    // No session at all → sign in anonymously first
+    // No session at all → go to root to get anonymous session
     if (!session) {
       navigate("/", { replace: true });
     }
   }, [session, loading, navigate]);
 
-  if (loading) {
+  if (loading || !session || session.user.email) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Inter, system-ui, sans-serif", color: "#534AB7", fontSize: "14px" }}>
         Loading…
@@ -37,47 +37,26 @@ useEffect(() => {
     } catch {}
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         const interviews =
           date && company.trim()
-            ? [
-                {
-                  id: newInterviewId(),
-                  company: company.trim(),
-                  interview_date: date,
-                  status: "active",
-                },
-              ]
+            ? [{ id: newInterviewId(), company: company.trim(), interview_date: date, status: "active" }]
             : [];
-        const { error } = await supabase
+        await supabase
           .from("profiles")
-          .update({
-            interview_date: date || null,
-            target_company: company.trim() || null,
-            interviews,
-          })
+          .update({ interview_date: date || null, target_company: company.trim() || null, interviews })
           .eq("user_id", session.user.id);
-        if (!error) {
-          try {
-            localStorage.removeItem("pmic.interviewDate");
-            localStorage.removeItem("pmic.targetCompany");
-          } catch {}
-        }
       }
     } catch (err) {
       console.error(err);
     }
 
     localStorage.setItem("pmcoach.onboardingSeen", "1");
-    navigate("/practice");
+    navigate("/dashboard");
   };
 
   return (
-    <div
-      style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }}
-      className="flex min-h-screen items-center justify-center px-4"
-    >
+    <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full" style={{ maxWidth: "480px" }}>
         <div style={{ color: "#534AB7", fontSize: "18px", fontWeight: 500, marginBottom: "32px" }}>
           PM Interview Coach
@@ -91,55 +70,19 @@ useEffect(() => {
 
         <form onSubmit={(e) => { e.preventDefault(); handleStart(); }} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="interview-date" style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>
-              Interview date
-            </label>
-            <input
-              id="interview-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              style={inputStyle}
-            />
+            <label htmlFor="interview-date" style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>Interview date</label>
+            <input id="interview-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
           </div>
-
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="target-company" style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>
-              Target company (optional)
-            </label>
-            <input
-              id="target-company"
-              type="text"
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              placeholder="e.g., Google, Meta, Amazon"
-              style={inputStyle}
-            />
+            <label htmlFor="target-company" style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>Target company (optional)</label>
+            <input id="target-company" type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g., Google, Meta, Amazon" style={inputStyle} />
           </div>
 
-          <button
-            type="button"
-            onClick={handleStart}
-            style={{
-              width: "100%", height: "44px", backgroundColor: "#534AB7", color: "#ffffff",
-              borderRadius: "8px", border: "none", fontSize: "15px", fontWeight: 500,
-              cursor: "pointer", marginTop: "8px", fontFamily: "inherit",
-            }}
-          >
+          <button type="submit" style={{ width: "100%", height: "44px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", border: "none", fontSize: "15px", fontWeight: 500, cursor: "pointer", marginTop: "8px", fontFamily: "inherit" }}>
             Start practicing →
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              localStorage.setItem("pmcoach.onboardingSeen", "1");
-              navigate("/practice");
-            }}
-            style={{
-              background: "none", border: "none", color: "#666", fontSize: "13px",
-              cursor: "pointer", marginTop: "4px", fontFamily: "inherit",
-            }}
-          >
+          <button type="button" onClick={handleStart} style={{ background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", marginTop: "4px", fontFamily: "inherit" }}>
             No interview scheduled yet? Skip for now
           </button>
         </form>
