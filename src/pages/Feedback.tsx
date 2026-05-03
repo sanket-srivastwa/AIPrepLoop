@@ -51,6 +51,8 @@ function FeedbackView() {
   const id = params.get("id") ?? undefined;
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [company, setCompany] = useState<string>("");
+  const [questionType, setQuestionType] = useState<string>("");
+  const [questionText, setQuestionText] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,8 @@ function FeedbackView() {
         if (!data) { setError("No feedback found yet. Try practicing a question first."); return; }
         setFeedback(data.full_feedback_json as unknown as Feedback);
         setCompany((data as any).company ?? "");
+        setQuestionType((data as any).question_type ?? "");
+        setQuestionText((data as any).question_text ?? "");
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Could not load feedback");
       } finally {
@@ -221,8 +225,8 @@ function FeedbackView() {
           type="button"
           onClick={() => {
             const params = new URLSearchParams();
-            if (data?.question_type) params.set("question_type", data.question_type);
-            if (data?.question_text) params.set("prefill", data.question_text);
+            if (questionType) params.set("question_type", questionType);
+            if (questionText) params.set("prefill", questionText);
             navigate(`/practice?retry=1`);
           }}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", height: "48px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", fontSize: "15px", fontWeight: 500, border: "none", cursor: "pointer", fontFamily: "inherit" }}
