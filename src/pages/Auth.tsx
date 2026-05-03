@@ -11,9 +11,12 @@ export default function Auth() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
+useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate("/dashboard");
+      // Only redirect real (non-anonymous) users
+      if (data.session && !data.session.user.is_anonymous) {
+        navigate("/dashboard");
+      }
     });
   }, [navigate]);
 
