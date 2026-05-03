@@ -210,7 +210,10 @@ function FeedbackView() {
 
 {/* Save progress banner for anonymous users */}
         {isAnonymous && !saved && (
-          <SaveProgressBanner onSaved={() => setSaved(true)} />
+          <SaveProgressBanner onSaved={() => {
+            setSaved(true);
+            setTimeout(() => navigate("/history"), 1500);
+          }} />
         )}
         {saved && (
           <div style={{ border: "1px solid #d1fae5", borderRadius: "12px", padding: "16px", backgroundColor: "#f0fdf4", textAlign: "center", marginTop: "16px" }}>
