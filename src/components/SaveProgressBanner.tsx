@@ -19,7 +19,7 @@ export function SaveProgressBanner({ onSaved }: Props) {
     setError(null);
   };
 
-  const handleSave = async () => {
+const handleSave = async () => {
     if (!password || password.length < 6) {
       setError("Password must be at least 6 characters");
       return;
@@ -27,20 +27,40 @@ export function SaveProgressBanner({ onSaved }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      // Upgrade anonymous account to permanent
-      const { error: updateError } = await supabase.auth.updateUser({
+      // Get current anonymous user ID to migrate sessions
+      const { data: { user: anonUser } } = await supabase.auth.getUser();
+      const anonId = anonUser?.id;
+
+      // Sign up new permanent account
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
       });
-      if (updateError) throw updateError;
+      if (signUpError) throw signUpError;
 
-      // Update nudge preference
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
+      const newUserId = signUpData.user?.id;
+
+      // Sign in immediately with new credentials
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) throw signInError;
+
+      // Migrate anonymous sessions to new account
+      if (anonId && newUserId && anonId !== newUserId) {
+        await supabase
+          .from("sessions")
+          .update({ user_id: newUserId })
+          .eq("user_id", anonId);
+      }
+
+      // Set nudge preference
+      if (newUserId) {
         await supabase
           .from("profiles")
           .update({ email_nudges_enabled: nudge })
-          .eq("user_id", user.id);
+          .eq("user_id", newUserId);
       }
 
       onSaved();
