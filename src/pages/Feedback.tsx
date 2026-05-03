@@ -212,7 +212,7 @@ function FeedbackView() {
           <div style={{ border: "1px solid #d1fae5", borderRadius: "12px", padding: "16px", backgroundColor: "#f0fdf4", textAlign: "center", marginTop: "16px" }}>
             <div style={{ fontSize: "20px", marginBottom: "6px" }}>✅</div>
             <div style={{ fontSize: "14px", fontWeight: 500, color: "#065f46" }}>Progress saved!</div>
-            <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>Check your email to verify your account.</div>
+            <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>You can now access your full history and dashboard.</div>
           </div>
         )}
 
