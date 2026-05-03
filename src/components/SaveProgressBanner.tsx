@@ -13,13 +13,13 @@ export function SaveProgressBanner({ onSaved }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleEmailSubmit = async () => {
+  const handleEmailSubmit = () => {
     if (!email.trim()) { setError("Please enter your email"); return; }
     setStep("password");
     setError(null);
   };
 
-const handleSave = async () => {
+  const handleSave = async () => {
     if (!password || password.length < 6) {
       setError("Password must be at least 6 characters");
       return;
@@ -27,11 +27,11 @@ const handleSave = async () => {
     setSubmitting(true);
     setError(null);
     try {
-      // Get anonymous user ID before signing up
+      // Step 1 — Capture anonymous user ID BEFORE anything else changes
       const { data: { user: anonUser } } = await supabase.auth.getUser();
       const anonId = anonUser?.id;
 
-      // Sign up new permanent account
+      // Step 2 — Sign up new permanent account (does NOT change active session yet)
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -39,26 +39,30 @@ const handleSave = async () => {
       if (signUpError) throw signUpError;
       const newUserId = signUpData.user?.id;
 
-      // Sign in with new credentials
+      // Step 3 — Migrate sessions NOW, while anonymous session is still active
+      // The anonymous user owns these rows so RLS allows the update
+      if (anonId && newUserId && anonId !== newUserId) {
+        const { error: sessError } = await supabase
+          .from("sessions")
+          .update({ user_id: newUserId })
+          .eq("user_id", anonId);
+
+        if (sessError) console.warn("Session migration failed:", sessError.message);
+
+        const { error: qError } = await supabase
+          .from("custom_questions")
+          .update({ user_id: newUserId })
+          .eq("user_id", anonId);
+
+        if (qError) console.warn("Question migration failed:", qError.message);
+      }
+
+      // Step 4 — Now sign in with new credentials (session switches here)
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
       if (signInError) throw signInError;
-
-      // Now signed in as new user — migrate sessions using service role via RPC
-      if (anonId && newUserId && anonId !== newUserId) {
-        // Call a Supabase RPC function to migrate sessions server-side
-        const { error: rpcError } = await supabase.rpc("migrate_anonymous_sessions", {
-          p_anon_id: anonId,
-          p_new_id: newUserId,
-        });
-        // If RPC doesn't exist yet, ignore and continue
-        if (rpcError) console.warn("Migration RPC not available:", rpcError.message);
-      }
-
-      // Note: nudge preference would be saved here if the profiles table had that column
-      void nudge;
 
       onSaved();
     } catch (e) {
