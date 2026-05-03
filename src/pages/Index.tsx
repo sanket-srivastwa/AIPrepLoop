@@ -13,12 +13,18 @@ export default function Index() {
       // Signed-in real user → dashboard
       navigate("/dashboard", { replace: true });
     } else if (user && user.is_anonymous) {
-      // Already anonymous → practice
-      navigate("/practice", { replace: true });
-    } else {
-      // No session at all → sign in anonymously then go to practice
-      supabase.auth.signInAnonymously().then(() => {
+      // Already anonymous — check if they've seen onboarding
+      const seen = localStorage.getItem("pmcoach.onboardingSeen");
+      if (seen) {
         navigate("/practice", { replace: true });
+      } else {
+        navigate("/onboarding", { replace: true });
+      }
+    } else {
+      // No session at all → sign in anonymously then go to onboarding
+      supabase.auth.signInAnonymously().then(() => {
+        localStorage.removeItem("pmcoach.onboardingSeen");
+        navigate("/onboarding", { replace: true });
       });
     }
   }, [user, loading, navigate]);
