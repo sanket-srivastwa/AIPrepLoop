@@ -6,7 +6,7 @@ import { newInterviewId } from "@/lib/interviews";
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { session, loading, isAnonymous } = useAuth();
+  const { session, loading } = useAuth();
   const [date, setDate] = useState("");
   const [company, setCompany] = useState("");
 
