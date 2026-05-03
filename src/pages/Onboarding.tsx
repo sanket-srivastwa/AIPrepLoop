@@ -47,8 +47,8 @@ export default function Onboarding() {
       console.error(err);
     }
 
-    const { data: { session } } = await supabase.auth.getSession();
-    navigate(session?.user ? "/dashboard" : "/auth");
+    localStorage.setItem("pmcoach.onboardingSeen", "1");
+    navigate("/practice");
   };
 
   return (
@@ -109,7 +109,10 @@ export default function Onboarding() {
 
           <button
             type="button"
-            onClick={() => navigate("/auth")}
+            onClick={() => {
+              localStorage.setItem("pmcoach.onboardingSeen", "1");
+              navigate("/practice");
+            }}
             style={{
               background: "none", border: "none", color: "#666", fontSize: "13px",
               cursor: "pointer", marginTop: "4px", fontFamily: "inherit",
