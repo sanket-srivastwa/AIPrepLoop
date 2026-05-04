@@ -75,6 +75,7 @@ try {
 
     // ---- Read body once, use for both migration check and normal flow ----
     const body = await req.json().catch(() => ({}));
+    console.log("generate-feedback request body:", JSON.stringify(body));
 
     // ---- Migration mode (bypasses RLS using service role) ----
     if (body?.mode === "migrate") {
@@ -159,11 +160,17 @@ try {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-    } else if (!question_type || !question_text || !user_answer) {
-      return new Response(JSON.stringify({ error: "Missing fields" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    } else {
+      const missing: string[] = [];
+      if (!question_text) missing.push("question_text");
+      if (!question_type) missing.push("question_type");
+      if (!user_answer) missing.push("user_answer");
+      if (missing.length > 0) {
+        return new Response(
+          JSON.stringify({ error: `Missing required field(s): ${missing.join(", ")}` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
 
     if (!isClarify) {
@@ -190,9 +197,13 @@ try {
       if (typeof user_answer !== "string" || user_answer.trim().length === 0) {
         return badRequest("Invalid user_answer");
       }
-      if (user_answer.length > MAX_USER_ANSWER) {
-        return badRequest(`user_answer exceeds ${MAX_USER_ANSWER} characters`);
-      }
+    }
+
+    // Truncate overly long user answers before sending to the model
+    let processed_user_answer: string = typeof user_answer === "string" ? user_answer : "";
+    if (!isClarify && processed_user_answer.length > 3000) {
+      console.log(`Truncating user_answer from ${processed_user_answer.length} to 3000 characters`);
+      processed_user_answer = processed_user_answer.slice(0, 3000);
     }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -222,7 +233,7 @@ try {
         `Question type: ${question_type}\n` +
         `Question: ${question_text}\n` +
         `Clarifying exchange before the answer:\n${historyText}\n` +
-        `Candidate answer: ${user_answer}`;
+        `Candidate answer: ${processed_user_answer}`;
 
     const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -262,6 +273,7 @@ try {
     }
 
     const aiJson = await aiResp.json();
+    console.log("AI gateway response:", JSON.stringify(aiJson));
     const content: string = aiJson.choices?.[0]?.message?.content ?? "";
 
     if (isClarify) {
@@ -313,7 +325,7 @@ try {
     console.error("generate-feedback error:", e);
     return new Response(
       JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });
