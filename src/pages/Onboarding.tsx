@@ -58,8 +58,18 @@ export default function Onboarding() {
   return (
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", backgroundColor: "#ffffff" }} className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full" style={{ maxWidth: "480px" }}>
-        <div style={{ color: "#534AB7", fontSize: "18px", fontWeight: 500, marginBottom: "32px" }}>
-          PM Interview Coach
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "32px" }}>
+          <div style={{ color: "#534AB7", fontSize: "18px", fontWeight: 500 }}>
+            PM Interview Coach
+          </div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <a href="/auth?mode=signin" style={{ fontSize: "13px", color: "#534AB7", fontWeight: 500, textDecoration: "none", padding: "6px 12px", border: "1px solid #534AB7", borderRadius: "8px" }}>
+              Sign in
+            </a>
+            <a href="/auth" style={{ fontSize: "13px", color: "#ffffff", fontWeight: 500, textDecoration: "none", padding: "6px 12px", backgroundColor: "#534AB7", borderRadius: "8px" }}>
+              Sign up
+            </a>
+          </div>
         </div>
         <h1 style={{ fontSize: "24px", fontWeight: 500, color: "#1a1a1a", margin: 0, lineHeight: 1.3 }}>
           When is your interview?
