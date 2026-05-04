@@ -28,67 +28,67 @@ const handleSave = async () => {
     setSubmitting(true);
     setError(null);
     try {
+      // Step 1 — capture anon ID and profile BEFORE session switches
       const { data: { user: anonUser } } = await supabase.auth.getUser();
       const anonId = anonUser?.id;
-      console.log("MIGRATION DEBUG - anonId:", anonId);
+      console.log("STEP 1 - anonId:", anonId);
 
+      // Step 2 — read anonymous profile NOW while we still own it
+      const { data: anonProfile } = await supabase
+        .from("profiles")
+        .select("interview_date, target_company, interviews")
+        .eq("user_id", anonId)
+        .maybeSingle();
+      console.log("STEP 2 - anonProfile:", JSON.stringify(anonProfile));
+
+      // Step 3 — create permanent account
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
-      console.log("MIGRATION DEBUG - signUp result:", JSON.stringify({ user: signUpData?.user?.id, session: signUpData?.session?.user?.id, error: signUpError?.message }));
       if (signUpError) throw signUpError;
+      const newUserId = signUpData.user?.id ?? signUpData.session?.user?.id;
+      console.log("STEP 3 - newUserId:", newUserId);
 
+      // Step 4 — sign in (session switches here)
       const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-      console.log("MIGRATION DEBUG - signIn result:", JSON.stringify({ user: signInData?.user?.id, error: signInError?.message }));
       if (signInError) throw signInError;
+      const finalUserId = newUserId ?? signInData.user?.id;
+      console.log("STEP 4 - signed in as:", finalUserId);
 
-      const newUserId = signUpData.user?.id ?? signUpData.session?.user?.id ?? signInData.user?.id;
-      console.log("MIGRATION DEBUG - newUserId:", newUserId);
-      console.log("MIGRATION DEBUG - will migrate:", !!(anonId && newUserId && anonId !== newUserId));
-
-      if (anonId && newUserId && anonId !== newUserId) {
-        // Migrate sessions and custom questions via RPC
+      // Step 5 — migrate sessions via RPC (SECURITY DEFINER bypasses RLS)
+      if (anonId && finalUserId && anonId !== finalUserId) {
         const { error: migrateError } = await supabase.rpc("migrate_anonymous_sessions", {
           p_anon_id: anonId,
-          p_new_id: newUserId,
+          p_new_id: finalUserId,
         });
-        console.log("MIGRATION DEBUG - rpc result:", migrateError?.message ?? "success");
+        console.log("STEP 5 - rpc:", migrateError?.message ?? "success");
 
-        // Migrate interview date and company from anonymous profile
-        try {
-          const { data: anonProfile } = await supabase
+        // Step 6 — copy anonymous profile data to new account
+        if (anonProfile?.interview_date || anonProfile?.target_company || anonProfile?.interviews) {
+          const { error: profileError } = await supabase
             .from("profiles")
-            .select("interview_date, target_company, interviews")
-            .eq("user_id", anonId)
-            .maybeSingle();
-
-          if (anonProfile?.interview_date || anonProfile?.target_company || anonProfile?.interviews) {
-            await supabase
-              .from("profiles")
-              .update({
-                interview_date: anonProfile.interview_date,
-                target_company: anonProfile.target_company,
-                interviews: anonProfile.interviews,
-              })
-              .eq("user_id", newUserId);
-          }
-          console.log("MIGRATION DEBUG - profile migration done");
-        } catch (profileErr) {
-          console.error("MIGRATION DEBUG - profile migration failed:", profileErr);
+            .update({
+              interview_date: anonProfile.interview_date,
+              target_company: anonProfile.target_company,
+              interviews: anonProfile.interviews,
+            })
+            .eq("user_id", finalUserId);
+          console.log("STEP 6 - profile migration:", profileError?.message ?? "success");
         }
-      } else {
-        console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
 
-      // Send welcome email before navigating away
-      try {
-        const emailRes = await supabase.functions.invoke("send-welcome-email", { body: { email } });
-        console.log("welcome email result:", JSON.stringify(emailRes));
-      } catch (err) {
-        console.error("welcome email failed", err);
-      }
+      // Step 7 — send welcome email and WAIT for it to complete before navigating
+      const { data: emailData, error: emailError } = await supabase.functions.invoke("send-welcome-email", {
+        body: { email },
+      });
+      console.log("STEP 7 - welcome email:", JSON.stringify({ data: emailData, error: emailError?.message }));
+
+      posthog.capture("anonymous_user_signed_up", {
+        nudge_enabled: nudge,
+        source: "save_progress_banner",
+      });
 
       onSaved();
     } catch (e) {
-      console.log("MIGRATION DEBUG - caught error:", e instanceof Error ? e.message : e);
+      console.error("handleSave error:", e instanceof Error ? e.message : e);
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
       setSubmitting(false);
