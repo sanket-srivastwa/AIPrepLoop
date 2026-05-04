@@ -45,11 +45,30 @@ const handleSave = async () => {
       console.log("MIGRATION DEBUG - will migrate:", !!(anonId && newUserId && anonId !== newUserId));
 
       if (anonId && newUserId && anonId !== newUserId) {
+        // Migrate sessions and custom questions via RPC
         const { error: migrateError } = await supabase.rpc("migrate_anonymous_sessions", {
           p_anon_id: anonId,
           p_new_id: newUserId,
         });
         console.log("MIGRATION DEBUG - rpc result:", migrateError?.message ?? "success");
+
+        // Migrate interview date and company from anonymous profile
+        const { data: anonProfile } = await supabase
+          .from("profiles")
+          .select("interview_date, target_company, interviews")
+          .eq("user_id", anonId)
+          .maybeSingle();
+
+        if (anonProfile?.interview_date || anonProfile?.target_company || anonProfile?.interviews) {
+          await supabase
+            .from("profiles")
+            .update({
+              interview_date: anonProfile.interview_date,
+              target_company: anonProfile.target_company,
+              interviews: anonProfile.interviews,
+            })
+            .eq("user_id", newUserId);
+        }
       } else {
         console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
