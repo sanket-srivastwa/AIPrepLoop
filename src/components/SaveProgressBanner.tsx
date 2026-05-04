@@ -73,10 +73,11 @@ const handleSave = async () => {
         console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
 
-      posthog.capture("anonymous_user_signed_up", {
-        nudge_enabled: nudge,
-        source: "save_progress_banner",
-      });
+      // Send welcome email
+      supabase.functions
+        .invoke("send-welcome-email", { body: { email } })
+        .catch((err) => console.error("welcome email failed", err));
+
       onSaved();
     } catch (e) {
       console.log("MIGRATION DEBUG - caught error:", e instanceof Error ? e.message : e);
