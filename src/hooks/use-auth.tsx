@@ -27,5 +27,11 @@ export function useAuth() {
 
   const isAnonymous = !user?.email;
 
+  useEffect(() => {
+    if (user?.email) {
+      posthog.identify(user.id, { email: user.email });
+    }
+  }, [user?.id]);
+
   return { session, user, loading, isAnonymous };
 }
