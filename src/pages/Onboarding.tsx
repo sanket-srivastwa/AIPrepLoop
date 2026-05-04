@@ -95,6 +95,13 @@ export default function Onboarding() {
           <button type="button" onClick={handleStart} style={{ background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", marginTop: "4px", fontFamily: "inherit" }}>
             No interview scheduled yet? Skip for now
           </button>
+
+          <div style={{ marginTop: "24px", paddingTop: "20px", borderTop: "1px solid #f0f0f0", textAlign: "center" }}>
+            <span style={{ fontSize: "13px", color: "#888" }}>Already been here before? </span>
+            <a href="/auth?mode=signin" style={{ fontSize: "13px", color: "#534AB7", fontWeight: 500, textDecoration: "none" }}>
+              Sign in →
+            </a>
+          </div>
         </form>
       </div>
     </div>
