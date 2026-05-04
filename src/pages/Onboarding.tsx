@@ -62,14 +62,7 @@ export default function Onboarding() {
           <div style={{ color: "#534AB7", fontSize: "18px", fontWeight: 500 }}>
             PM Interview Coach
           </div>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <a href="/auth?mode=signin" style={{ fontSize: "13px", color: "#534AB7", fontWeight: 500, textDecoration: "none", padding: "6px 12px", border: "1px solid #534AB7", borderRadius: "8px" }}>
-              Sign in
-            </a>
-            <a href="/auth" style={{ fontSize: "13px", color: "#ffffff", fontWeight: 500, textDecoration: "none", padding: "6px 12px", backgroundColor: "#534AB7", borderRadius: "8px" }}>
-              Sign up
-            </a>
-          </div>
+          <div />
         </div>
         <h1 style={{ fontSize: "24px", fontWeight: 500, color: "#1a1a1a", margin: 0, lineHeight: 1.3 }}>
           When is your interview?
