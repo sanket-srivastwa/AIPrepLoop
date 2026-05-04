@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mic, Square, Plus, Send } from "lucide-react";
 import { HomeButton } from "@/components/HomeButton";
 import { supabase } from "@/integrations/supabase/client";
+import posthog from "posthog-js";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useAuth } from "@/hooks/use-auth";
 import { questions, categories, type Question, type QuestionCategory } from "@/data/questions";
@@ -364,6 +365,11 @@ const filteredQuestions = useMemo(
     if (speech.listening) speech.stop();
     setError(null);
     setLoading(true);
+    posthog.capture("answer_submitted", {
+      question_id: question.id,
+      question_category: question.category,
+      answer_length: answer.trim().length,
+    });
     try {
       const { data, error: fnErr } = await supabase.functions.invoke("generate-feedback", {
         body: {
@@ -826,7 +832,7 @@ const searchCustomResults = useMemo(
                     <span style={{ flex: 1, fontSize: "13px", color: "#1a1a1a", lineHeight: 1.4, minWidth: 0 }}>
                       {q.text}
                     </span>
-                    <button
+                  <button
                       type="button"
                       onClick={() => {
                         setQuestion(q);
@@ -834,6 +840,11 @@ const searchCustomResults = useMemo(
                         scrollToNowPracticing();
                         resetClarification();
                         setSearchParams(q.source === "bank" ? { qid: q.id } : { cqid: q.id }, { replace: true });
+                        posthog.capture("practice_started", {
+                          question_id: q.id,
+                          question_category: q.category,
+                          question_source: q.isCommunity ? "community" : "bank",
+                        });
                       }}
                       disabled={loading}
                       style={{ backgroundColor: "#534AB7", color: "#ffffff", border: "none", borderRadius: "6px", padding: "5px 12px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
