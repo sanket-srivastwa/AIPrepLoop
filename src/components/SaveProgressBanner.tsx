@@ -53,21 +53,26 @@ const handleSave = async () => {
         console.log("MIGRATION DEBUG - rpc result:", migrateError?.message ?? "success");
 
         // Migrate interview date and company from anonymous profile
-        const { data: anonProfile } = await supabase
-          .from("profiles")
-          .select("interview_date, target_company, interviews")
-          .eq("user_id", anonId)
-          .maybeSingle();
-
-        if (anonProfile?.interview_date || anonProfile?.target_company || anonProfile?.interviews) {
-          await supabase
+        try {
+          const { data: anonProfile } = await supabase
             .from("profiles")
-            .update({
-              interview_date: anonProfile.interview_date,
-              target_company: anonProfile.target_company,
-              interviews: anonProfile.interviews,
-            })
-            .eq("user_id", newUserId);
+            .select("interview_date, target_company, interviews")
+            .eq("user_id", anonId)
+            .maybeSingle();
+
+          if (anonProfile?.interview_date || anonProfile?.target_company || anonProfile?.interviews) {
+            await supabase
+              .from("profiles")
+              .update({
+                interview_date: anonProfile.interview_date,
+                target_company: anonProfile.target_company,
+                interviews: anonProfile.interviews,
+              })
+              .eq("user_id", newUserId);
+          }
+          console.log("MIGRATION DEBUG - profile migration done");
+        } catch (profileErr) {
+          console.error("MIGRATION DEBUG - profile migration failed:", profileErr);
         }
       } else {
         console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
