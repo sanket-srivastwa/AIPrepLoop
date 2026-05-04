@@ -73,12 +73,15 @@ const handleSave = async () => {
         console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
 
-      // Send welcome email
-      supabase.functions
-        .invoke("send-welcome-email", { body: { email } })
-        .catch((err) => console.error("welcome email failed", err));
-
       onSaved();
+
+      // Send welcome email after onSaved so UI updates first
+      setTimeout(() => {
+        supabase.functions
+          .invoke("send-welcome-email", { body: { email } })
+          .then((res) => console.log("welcome email result:", JSON.stringify(res)))
+          .catch((err) => console.error("welcome email failed", err));
+      }, 1000);
     } catch (e) {
       console.log("MIGRATION DEBUG - caught error:", e instanceof Error ? e.message : e);
       setError(e instanceof Error ? e.message : "Something went wrong");
