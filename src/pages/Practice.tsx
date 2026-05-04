@@ -383,6 +383,11 @@ const filteredQuestions = useMemo(
       });
       if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
       if (!data?.id) throw new Error(data?.error || "Failed to get feedback");
+      posthog.capture("feedback_received", {
+        question_id: question.id,
+        question_category: question.category,
+        session_id: data.id,
+      });
       navigate(`/feedback?id=${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -489,6 +494,11 @@ const handleSendChat = async () => {
       });
       if (fnErr) throw new Error(fnErr.message || "Failed to get feedback");
       if (!data?.id) throw new Error(data?.error || "Failed to get feedback");
+      posthog.capture("feedback_received", {
+        question_id: question.id,
+        question_category: question.category,
+        session_id: data.id,
+      });
       navigate(`/feedback?id=${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
