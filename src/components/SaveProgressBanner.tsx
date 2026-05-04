@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import posthog from "posthog-js";
 
 interface Props {
   onSaved: () => void;
@@ -53,6 +54,10 @@ const handleSave = async () => {
         console.log("MIGRATION DEBUG - skipped migration, anonId === newUserId or one is undefined");
       }
 
+      posthog.capture("anonymous_user_signed_up", {
+        nudge_enabled: nudge,
+        source: "save_progress_banner",
+      });
       onSaved();
     } catch (e) {
       console.log("MIGRATION DEBUG - caught error:", e instanceof Error ? e.message : e);
