@@ -75,11 +75,24 @@ const handleSave = async () => {
         }
       }
 
-      // Step 7 — send welcome email and WAIT for it to complete before navigating
-      const { data: emailData, error: emailError } = await supabase.functions.invoke("send-welcome-email", {
-        body: { email },
-      });
-      console.log("STEP 7 - welcome email:", JSON.stringify({ data: emailData, error: emailError?.message }));
+      // Step 7 — send welcome email using anon key directly (session may be unstable after signup)
+      try {
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+        const emailRes = await fetch(`${supabaseUrl}/functions/v1/send-welcome-email`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${supabaseAnonKey}`,
+            "apikey": supabaseAnonKey,
+          },
+          body: JSON.stringify({ email }),
+        });
+        const emailData = await emailRes.json();
+        console.log("STEP 7 - welcome email:", emailRes.status, JSON.stringify(emailData));
+      } catch (emailErr) {
+        console.error("STEP 7 - welcome email error:", emailErr);
+      }
 
       posthog.capture("anonymous_user_signed_up", {
         nudge_enabled: nudge,
