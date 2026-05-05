@@ -5,6 +5,8 @@ export interface Interview {
   company: string;
   interview_date: string; // YYYY-MM-DD
   status: InterviewStatus;
+  role?: string;
+  round?: string;
 }
 
 export function daysUntil(dateStr: string): number {
@@ -21,6 +23,22 @@ export function formatInterviewDate(dateStr: string): string {
   if (isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+export function countdownLabel(dateStr: string): string {
+  const d = daysUntil(dateStr);
+  if (d < 0) return "Past";
+  if (d === 0) return "Today";
+  if (d === 1) return "Tomorrow";
+  return `${d} days away`;
+}
+
+export const INTERVIEW_ROUNDS = [
+  "Phone Screen",
+  "Product Sense",
+  "Execution",
+  "Strategy",
+  "Final Round",
+] as const;
 
 export function newInterviewId(): string {
   return (
