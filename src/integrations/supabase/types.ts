@@ -71,10 +71,73 @@ export type Database = {
         }
         Relationships: []
       }
+      interviews: {
+        Row: {
+          company: string
+          created_at: string
+          id: string
+          interview_date: string
+          role: string
+          round: string
+          user_id: string
+        }
+        Insert: {
+          company: string
+          created_at?: string
+          id?: string
+          interview_date: string
+          role?: string
+          round?: string
+          user_id: string
+        }
+        Update: {
+          company?: string
+          created_at?: string
+          id?: string
+          interview_date?: string
+          role?: string
+          round?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      nudge_logs: {
+        Row: {
+          days_before: number
+          id: string
+          interview_id: string
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          days_before: number
+          id?: string
+          interview_id: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          days_before?: number
+          id?: string
+          interview_id?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nudge_logs_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "interviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
           display_name: string | null
+          email_nudges_enabled: boolean
           id: string
           interview_date: string | null
           interviews: Json
@@ -85,6 +148,7 @@ export type Database = {
         Insert: {
           created_at?: string
           display_name?: string | null
+          email_nudges_enabled?: boolean
           id?: string
           interview_date?: string | null
           interviews?: Json
@@ -95,6 +159,7 @@ export type Database = {
         Update: {
           created_at?: string
           display_name?: string | null
+          email_nudges_enabled?: boolean
           id?: string
           interview_date?: string | null
           interviews?: Json
