@@ -1,3 +1,4 @@
+// Interview modal — company and date only
 import { useState } from "react";
 import { INTERVIEW_ROUNDS } from "@/lib/interviews";
 
