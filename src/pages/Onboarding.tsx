@@ -84,6 +84,12 @@ export default function Onboarding() {
             No interview scheduled yet? Skip for now
           </button>
         </form>
+
+        <div style={{ marginTop: "32px", paddingTop: "24px", borderTop: "1px solid #e5e5e5", textAlign: "center" }}>
+          <a href="/auth" style={{ fontSize: "13px", color: "#534AB7", textDecoration: "none", fontWeight: 500 }}>
+            Already been here before? Sign in →
+          </a>
+        </div>
       </div>
     </div>
   );
