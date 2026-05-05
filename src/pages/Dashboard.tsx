@@ -17,10 +17,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  parseInterviews,
   daysUntil,
   formatInterviewDate,
-  newInterviewId,
+  countdownLabel,
   type Interview,
 } from "@/lib/interviews";
 
@@ -48,12 +47,21 @@ function Dashboard() {
 
   const loadAll = useCallback(async () => {
     if (!user) return;
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("interviews")
+    const { data: ivs } = await supabase
+      .from("interviews")
+      .select("id, company, role, interview_date, round")
       .eq("user_id", user.id)
-      .maybeSingle();
-    setInterviews(parseInterviews(profile?.interviews));
+      .order("interview_date", { ascending: true });
+    setInterviews(
+      (ivs ?? []).map((i) => ({
+        id: i.id,
+        company: i.company,
+        interview_date: i.interview_date,
+        role: i.role ?? "Product Manager",
+        round: i.round ?? "Product Sense",
+        status: "active" as const,
+      })),
+    );
 
     const { data: sessions } = await supabase
       .from("sessions")
@@ -160,31 +168,25 @@ function Dashboard() {
     navigate("/", { replace: true });
   };
 
-  const handleAdd = async (company: string, interview_date: string) => {
+  const handleAdd = async (company: string, role: string, interview_date: string, round: string) => {
     if (!user) return;
-    const newIv: Interview = {
-      id: newInterviewId(),
-      company,
-      interview_date,
-      status: "active",
-    };
-    const next = [...interviews, newIv];
-    const { error } = await supabase
-      .from("profiles")
-      .update({ interviews: next as unknown as never })
-      .eq("user_id", user.id);
+    const { data, error } = await supabase
+      .from("interviews")
+      .insert({ user_id: user.id, company, role, interview_date, round })
+      .select("id, company, role, interview_date, round")
+      .single();
     if (error) throw error;
-    setInterviews(next);
-  };
-
-  const persistInterviews = async (next: Interview[]) => {
-    if (!user) return;
-    const { error } = await supabase
-      .from("profiles")
-      .update({ interviews: next as unknown as never })
-      .eq("user_id", user.id);
-    if (error) throw error;
-    setInterviews(next);
+    setInterviews((prev) => [
+      ...prev,
+      {
+        id: data.id,
+        company: data.company,
+        interview_date: data.interview_date,
+        role: data.role,
+        round: data.round,
+        status: "active",
+      },
+    ]);
   };
 
   const startEdit = (iv: Interview) => {
@@ -201,24 +203,29 @@ function Dashboard() {
 
   const saveEdit = async (id: string) => {
     if (!editCompany.trim() || !editDate) return;
-    const next = interviews.map((iv) =>
-      iv.id === id ? { ...iv, company: editCompany.trim(), interview_date: editDate } : iv,
+    const { error } = await supabase
+      .from("interviews")
+      .update({ company: editCompany.trim(), interview_date: editDate })
+      .eq("id", id);
+    if (error) throw error;
+    setInterviews((prev) =>
+      prev.map((iv) =>
+        iv.id === id ? { ...iv, company: editCompany.trim(), interview_date: editDate } : iv,
+      ),
     );
-    await persistInterviews(next);
     cancelEdit();
   };
 
 const removeInterview = async (id: string) => {
     if (!user) return;
-    // Find the company name before removing
     const iv = interviews.find((i) => i.id === id);
     const companyName = iv?.company ?? "";
 
-    // Remove from interviews JSONB
-    const next = interviews.filter((i) => i.id !== id);
-    await persistInterviews(next);
+    // Permanently delete the interview row
+    await supabase.from("interviews").delete().eq("id", id);
+    setInterviews((prev) => prev.filter((i) => i.id !== id));
 
-    // Permanently delete all practice sessions for this company
+    // Permanently delete all practice sessions for this company (case-insensitive match)
     if (companyName) {
       await supabase
         .from("sessions")
