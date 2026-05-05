@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
-import { newInterviewId } from "@/lib/interviews";
 
 export default function Onboarding() {
   const navigate = useNavigate();
@@ -35,19 +34,16 @@ export default function Onboarding() {
     } catch {}
 
     try {
-      if (session?.user) {
-        const interviews =
-          date && company.trim()
-            ? [{ id: newInterviewId(), company: company.trim(), interview_date: date, status: "active" }]
-            : [];
+      if (session?.user && date && company.trim()) {
         await supabase
-          .from("profiles")
-          .upsert({
+          .from("interviews")
+          .insert({
             user_id: session.user.id,
-            interview_date: date || null,
-            target_company: company.trim() || null,
-            interviews,
-          }, { onConflict: "user_id" });
+            company: company.trim(),
+            role: "Product Manager",
+            interview_date: date,
+            round: "Product Sense",
+          });
       }
     } catch (err) {
       console.error(err);
