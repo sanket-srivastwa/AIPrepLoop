@@ -62,18 +62,18 @@ export function FeedbackWidget() {
           type="button"
           onClick={() => setState("open")}
           style={{
-            position: "fixed", bottom: "24px", right: "24px",
+            position: "fixed", bottom: "80px", right: "16px",
             display: "flex", alignItems: "center", gap: "6px",
             backgroundColor: "#534AB7", color: "#ffffff",
             border: "none", borderRadius: "999px",
-            padding: "10px 16px", fontSize: "13px", fontWeight: 500,
+            padding: "10px 14px", fontSize: "13px", fontWeight: 500,
             cursor: "pointer", fontFamily: "Inter, system-ui, sans-serif",
             boxShadow: "0 4px 12px rgba(83,74,183,0.35)",
             zIndex: 999,
           }}
         >
           <MessageCircle size={15} />
-          Feedback
+          <span style={{ display: "none" }} className="feedback-label">Feedback</span>
         </button>
       )}
 
