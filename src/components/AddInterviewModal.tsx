@@ -1,14 +1,17 @@
 import { useState } from "react";
+import { INTERVIEW_ROUNDS } from "@/lib/interviews";
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onAdd: (company: string, date: string) => Promise<void> | void;
+  onAdd: (company: string, role: string, date: string, round: string) => Promise<void> | void;
 }
 
 export function AddInterviewModal({ open, onClose, onAdd }: Props) {
   const [company, setCompany] = useState("");
+  const [role, setRole] = useState("Product Manager");
   const [date, setDate] = useState("");
+  const [round, setRound] = useState<string>("Product Sense");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,7 +19,9 @@ export function AddInterviewModal({ open, onClose, onAdd }: Props) {
 
   const reset = () => {
     setCompany("");
+    setRole("Product Manager");
     setDate("");
+    setRound("Product Sense");
     setError(null);
   };
 
@@ -25,13 +30,17 @@ export function AddInterviewModal({ open, onClose, onAdd }: Props) {
       setError("Company is required");
       return;
     }
+    if (!role.trim()) {
+      setError("Role is required");
+      return;
+    }
     if (!date) {
       setError("Pick an interview date");
       return;
     }
     setSubmitting(true);
     try {
-      await onAdd(company.trim(), date);
+      await onAdd(company.trim(), role.trim(), date, round);
       reset();
       onClose();
     } catch (e) {
@@ -96,6 +105,26 @@ export function AddInterviewModal({ open, onClose, onAdd }: Props) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>
+              Role
+            </label>
+            <input
+              type="text"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="Product Manager"
+              style={{
+                height: "44px",
+                padding: "0 12px",
+                border: "1px solid #e5e5e5",
+                borderRadius: "8px",
+                fontSize: "14px",
+                outline: "none",
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>
               Interview date
             </label>
             <input
@@ -112,6 +141,29 @@ export function AddInterviewModal({ open, onClose, onAdd }: Props) {
                 fontFamily: "inherit",
               }}
             />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label style={{ fontSize: "13px", color: "#1a1a1a", fontWeight: 500 }}>
+              Round
+            </label>
+            <select
+              value={round}
+              onChange={(e) => setRound(e.target.value)}
+              style={{
+                height: "44px",
+                padding: "0 12px",
+                border: "1px solid #e5e5e5",
+                borderRadius: "8px",
+                fontSize: "14px",
+                outline: "none",
+                fontFamily: "inherit",
+                backgroundColor: "#ffffff",
+              }}
+            >
+              {INTERVIEW_ROUNDS.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
           </div>
 
           {error && (
