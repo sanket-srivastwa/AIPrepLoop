@@ -42,8 +42,12 @@ export default function Onboarding() {
             : [];
         await supabase
           .from("profiles")
-          .update({ interview_date: date || null, target_company: company.trim() || null, interviews })
-          .eq("user_id", session.user.id);
+          .upsert({
+            user_id: session.user.id,
+            interview_date: date || null,
+            target_company: company.trim() || null,
+            interviews,
+          }, { onConflict: "user_id" });
       }
     } catch (err) {
       console.error(err);
