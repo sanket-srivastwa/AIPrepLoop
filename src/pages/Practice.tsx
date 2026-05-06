@@ -1187,6 +1187,8 @@ const searchCustomResults = useMemo(
             micListening={speech.listening}
             micSupported={speech.supported}
             onToggleMic={handleToggleRecording}
+            answerInputVisible={answerInputVisible}
+            onRevealAnswerInput={() => setAnswerInputVisible(true)}
           />
         ) : (
           <div style={{
