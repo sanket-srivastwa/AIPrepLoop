@@ -53,7 +53,7 @@ const handleSave = async () => {
       const finalUserId = newUserId ?? signInData.user?.id;
       console.log("STEP 4 - signed in as:", finalUserId);
 
-      // Step 5 — migrate sessions via RPC (SECURITY DEFINER bypasses RLS)
+      // Step 5 — migrate sessions and interviews via RPC (SECURITY DEFINER bypasses RLS)
       if (anonId && finalUserId && anonId !== finalUserId) {
         const { error: migrateError } = await supabase.rpc("migrate_anonymous_sessions", {
           p_anon_id: anonId,
@@ -61,20 +61,13 @@ const handleSave = async () => {
         });
         console.log("STEP 5 - rpc:", migrateError?.message ?? "success");
 
-        // Step 6 — copy anonymous profile data to new account
-        if (anonProfile?.interview_date || anonProfile?.target_company || anonProfile?.interviews) {
-          const { error: profileError } = await supabase
-            .from("profiles")
-            .update({
-              interview_date: anonProfile.interview_date,
-              target_company: anonProfile.target_company,
-              interviews: anonProfile.interviews,
-            })
-            .eq("user_id", finalUserId);
-          console.log("STEP 6 - profile migration:", profileError?.message ?? "success");
-        }
+        // Step 6 — migrate interviews table rows from anon user to new user
+        const { error: ivError } = await supabase
+          .from("interviews")
+          .update({ user_id: finalUserId })
+          .eq("user_id", anonId);
+        console.log("STEP 6 - interviews migration:", ivError?.message ?? "success");
       }
-
       // Step 7 — send welcome email using anon key directly (session may be unstable after signup)
       try {
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
