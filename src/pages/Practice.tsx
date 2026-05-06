@@ -143,11 +143,18 @@ function Practice() {
     if (!user) return;
     (async () => {
       const { data } = await supabase
-        .from("profiles")
-        .select("interviews")
+        .from("interviews")
+        .select("id, company, interview_date, role, round")
         .eq("user_id", user.id)
-        .maybeSingle();
-      const list = parseInterviews(data?.interviews).filter((i) => i.status === "active");
+        .order("interview_date", { ascending: true });
+      const list = (data ?? []).map((i) => ({
+        id: i.id,
+        company: i.company,
+        interview_date: i.interview_date,
+        role: i.role ?? "Product Manager",
+        round: i.round ?? "Product Sense",
+        status: "active" as const,
+      }));
       setInterviews(list);
       try {
         const fromUrl = companyParam && list.find((i) => i.company.toLowerCase() === companyParam.toLowerCase())?.company;
