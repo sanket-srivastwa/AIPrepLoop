@@ -541,6 +541,7 @@ const handleSendChat = async () => {
       { role: "interviewer", text: "Great. Go ahead.", phase: "clarification" },
     ]);
     setPhase("answering");
+    setAnswerInputVisible(false);
   };
 
 const handleAddCustom = async (input: {
