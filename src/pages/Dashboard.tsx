@@ -407,11 +407,6 @@ const removeInterview = async (id: string) => {
                           <div style={{ fontSize: "14px", opacity: 0.85, marginBottom: "4px", paddingRight: "32px" }}>
                             {iv.company}
                           </div>
-                          {(iv.role || iv.round) && (
-                            <div style={{ fontSize: "11px", opacity: 0.75, marginBottom: "8px", paddingRight: "32px" }}>
-                              {iv.role}{iv.role && iv.round ? " · " : ""}{iv.round}
-                            </div>
-                          )}
                           <div style={{ fontSize: "36px", fontWeight: 500, lineHeight: 1.1 }}>
                             {days < 0 ? 0 : days}
                           </div>
