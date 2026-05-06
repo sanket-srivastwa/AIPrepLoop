@@ -6,6 +6,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { HomeButton } from "@/components/HomeButton";
 import { SaveProgressBanner } from "@/components/SaveProgressBanner";
 import { useAuth } from "@/hooks/use-auth";
+import { questions as bankQuestions } from "@/data/questions";
 
 export type Feedback = {
   overall_score: number;
@@ -226,11 +227,29 @@ function FeedbackView() {
 {/* Primary — Retry same question */}
         <button
           type="button"
-          onClick={() => {
-            const params = new URLSearchParams();
-            if (questionType) params.set("question_type", questionType);
-            if (questionText) params.set("prefill", questionText);
-            navigate(`/practice?retry=1`);
+          onClick={async () => {
+            const normalized = questionText.trim().toLowerCase();
+            // Try bank questions first
+            const bankMatch = bankQuestions.find(
+              (q) => q.text.trim().toLowerCase() === normalized
+            );
+            if (bankMatch) {
+              navigate(`/practice?qid=${encodeURIComponent(String(bankMatch.id))}`);
+              return;
+            }
+            // Then custom questions
+            const { data: custom } = await supabase
+              .from("custom_questions")
+              .select("id")
+              .ilike("question_text", questionText.trim())
+              .limit(1)
+              .maybeSingle();
+            if (custom?.id) {
+              navigate(`/practice?cqid=${encodeURIComponent(custom.id)}`);
+              return;
+            }
+            // Fallback
+            navigate(`/practice`);
           }}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", height: "48px", backgroundColor: "#534AB7", color: "#ffffff", borderRadius: "8px", fontSize: "15px", fontWeight: 500, border: "none", cursor: "pointer", fontFamily: "inherit" }}
         >
