@@ -62,11 +62,33 @@ const handleSave = async () => {
         console.log("STEP 5 - rpc:", migrateError?.message ?? "success");
 
         // Step 6 — migrate interviews table rows from anon user to new user
-        const { error: ivError } = await supabase
+        // First try DB migration (works if anon rows exist)
+        await supabase
           .from("interviews")
           .update({ user_id: finalUserId })
           .eq("user_id", anonId);
-        console.log("STEP 6 - interviews migration:", ivError?.message ?? "success");
+
+        // Also insert from localStorage in case RLS blocked the anon insert
+        const lsCompany = localStorage.getItem("pmic.targetCompany");
+        const lsDate = localStorage.getItem("pmic.interviewDate");
+        if (lsCompany && lsDate) {
+          // Only insert if no interviews exist yet for this user
+          const { data: existing } = await supabase
+            .from("interviews")
+            .select("id")
+            .eq("user_id", finalUserId)
+            .limit(1);
+          if (!existing || existing.length === 0) {
+            await supabase.from("interviews").insert({
+              user_id: finalUserId,
+              company: lsCompany,
+              interview_date: lsDate,
+              role: "Product Manager",
+              round: "Product Sense",
+            });
+          }
+        }
+        console.log("STEP 6 - interviews migration done");
       }
       // Step 7 — send welcome email using anon key directly (session may be unstable after signup)
       try {
