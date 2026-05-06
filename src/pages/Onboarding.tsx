@@ -28,11 +28,13 @@ export default function Onboarding() {
   }
 
   const handleStart = async () => {
+    // Always save to localStorage — works for both anon and real users
     try {
-      localStorage.setItem("pmic.interviewDate", date);
-      localStorage.setItem("pmic.targetCompany", company);
+      if (company.trim()) localStorage.setItem("pmic.targetCompany", company.trim());
+      if (date) localStorage.setItem("pmic.interviewDate", date);
     } catch {}
 
+    // Also try the DB — will succeed for real users, silently fail for anon (RLS blocks it)
     try {
       if (session?.user && date && company.trim()) {
         await supabase
@@ -48,7 +50,6 @@ export default function Onboarding() {
     } catch (err) {
       console.error(err);
     }
-
     localStorage.setItem("pmcoach.onboardingSeen", "1");
     navigate("/dashboard");
   };
