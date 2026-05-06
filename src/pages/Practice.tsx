@@ -123,6 +123,10 @@ function Practice() {
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  // Whether the user has revealed the answer textarea in the answering phase.
+  // The textarea is hidden until they explicitly click "Start writing my answer",
+  // and stays hidden once they submit (until they reset / try again).
+  const [answerInputVisible, setAnswerInputVisible] = useState(false);
 
   const resetClarification = useCallback(() => {
     setPhase("clarification");
@@ -130,6 +134,7 @@ function Practice() {
     setChatInput("");
     setChatError(null);
     setAnswer("");
+    setAnswerInputVisible(false);
   }, []);
 
   const speech = useSpeechRecognition({
