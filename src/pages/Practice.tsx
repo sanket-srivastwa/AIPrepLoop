@@ -147,7 +147,7 @@ function Practice() {
         .select("id, company, interview_date, role, round")
         .eq("user_id", user.id)
         .order("interview_date", { ascending: true });
-      const list = (data ?? []).map((i) => ({
+      let list = (data ?? []).map((i) => ({
         id: i.id,
         company: i.company,
         interview_date: i.interview_date,
@@ -155,6 +155,23 @@ function Practice() {
         round: i.round ?? "Product Sense",
         status: "active" as const,
       }));
+
+      // If DB returned nothing (anon user blocked by RLS), fall back to localStorage
+      if (list.length === 0) {
+        const lsCompany = localStorage.getItem("pmic.targetCompany");
+        const lsDate = localStorage.getItem("pmic.interviewDate");
+        if (lsCompany) {
+          list = [{
+            id: "local",
+            company: lsCompany,
+            interview_date: lsDate ?? "",
+            role: "Product Manager",
+            round: "Product Sense",
+            status: "active" as const,
+          }];
+        }
+      }
+
       setInterviews(list);
       try {
         const fromUrl = companyParam && list.find((i) => i.company.toLowerCase() === companyParam.toLowerCase())?.company;
