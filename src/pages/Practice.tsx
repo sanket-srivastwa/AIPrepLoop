@@ -1230,12 +1230,15 @@ interface UnifiedChatProps {
   micListening: boolean;
   micSupported: boolean;
   onToggleMic: () => void;
+  answerInputVisible: boolean;
+  onRevealAnswerInput: () => void;
 }
 
 function UnifiedChat({
   phase, chat, input, onInputChange, onSend,
   loading, submitting, error, onStartAnswer, showStartAnswer,
   micListening, micSupported, onToggleMic,
+  answerInputVisible, onRevealAnswerInput,
 }: UnifiedChatProps) {
   const isAnswering = phase === "answering";
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -1248,6 +1251,12 @@ function UnifiedChat({
   const placeholder = isAnswering
     ? "Type your full answer here..."
     : "Ask a clarifying question, or say 'I'm ready to answer'...";
+  // Hide the entire input section while feedback is being generated, and
+  // in the answering phase until the user explicitly clicks "Start writing".
+  const showInputArea =
+    !submitting && (!isAnswering || answerInputVisible);
+  const showStartWritingCta =
+    isAnswering && !answerInputVisible && !submitting;
 
   return (
     <div>
@@ -1329,6 +1338,24 @@ function UnifiedChat({
         </div>
       )}
 
+      {showStartWritingCta && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "4px" }}>
+          <button
+            type="button"
+            onClick={onRevealAnswerInput}
+            style={{
+              backgroundColor: "#534AB7", color: "#ffffff", border: "none",
+              borderRadius: "10px", padding: "10px 18px",
+              fontSize: "14px", fontWeight: 500, cursor: "pointer",
+              fontFamily: "inherit",
+            }}
+          >
+            Start writing my answer →
+          </button>
+        </div>
+      )}
+
+      {showInputArea && (
       <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
         <div style={{ flex: 1, position: "relative" }}>
           <textarea
@@ -1404,8 +1431,9 @@ function UnifiedChat({
           </button>
         )}
       </div>
+      )}
 
-      {isAnswering && (
+      {isAnswering && showInputArea && (
         <button
           type="button"
           onClick={onSend}
@@ -1422,7 +1450,7 @@ function UnifiedChat({
         </button>
       )}
 
-      {showStartAnswer && !isAnswering && (
+      {showStartAnswer && !isAnswering && !submitting && (
         <div style={{ marginTop: "12px", display: "flex", justifyContent: "center" }}>
           <button
             type="button"
