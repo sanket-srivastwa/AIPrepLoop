@@ -81,7 +81,7 @@ export default function Onboarding() {
             Start practicing →
           </button>
 
-          <button type="button" onClick={handleStart} style={{ background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", marginTop: "4px", fontFamily: "inherit" }}>
+          <button type="button" onClick={() => { localStorage.setItem("pmcoach.onboardingSeen", "1"); navigate("/practice"); }} style={{ background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", marginTop: "4px", fontFamily: "inherit" }}>
             No interview scheduled yet? Skip for now
           </button>
         </form>
