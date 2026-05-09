@@ -42,6 +42,21 @@ useEffect(() => {
           ]
         : [];
 
+    // Also persist to the interviews table (the source of truth for the dashboard)
+    if (interviewDate && targetCompany) {
+      try {
+        await supabase.from("interviews").insert({
+          user_id: userId,
+          company: targetCompany.trim(),
+          role: "Product Manager",
+          interview_date: interviewDate,
+          round: "Product Sense",
+        });
+      } catch (err) {
+        console.error("interview insert failed", err);
+      }
+    }
+
     for (let i = 0; i < 3; i++) {
       const { error } = await supabase
         .from("profiles")
